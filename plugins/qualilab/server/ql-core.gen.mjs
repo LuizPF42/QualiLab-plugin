@@ -228,6 +228,25 @@ function groupCodingSpans(list){
   return [...groups.values()];
 }
 
+/* Text the PDF declares but that cannot be read (dec/2026). Two kinds:
+   - U+FFFD, the replacement character (it is what cleanTextControls leaves of a U+0000);
+   - a ligature declared as ANOTHER letter. A Word document in Calibri printed to PDF (Microsoft Print to
+     PDF, Chrome/Skia, PDFium) declares "ti" as "Ɵ" (U+019F), "tt" as "Ʃ" (U+01A9) and "tí" as "ơ" (U+01A1):
+     "iniciaƟva", "hƩps", "liơgios". Measured on 164 public reports: 4 PDFs, 1,414 occurrences, 1,363 of
+     them between two letters. Counted only BETWEEN two letters, so an IPA "Ʃ" or an "Ɵ" standing alone
+     is not taken for damage. KNOWN FALSE POSITIVE: Vietnamese writes "ơ" inside words ("mới"); a
+     Vietnamese corpus would light the pill and the page OCR would redo its pages. Accepted: the corpora of
+     this tool are Portuguese/Spanish/English, and the OCR only runs when the person asks for it.
+   Nothing here rewrites text: it only DETECTS, for the health pill and for the page OCR (pdfPageTextIsBad).
+   The replacement itself is the OCR's job; a table of substitutions was considered and set aside. */
+const PDF_LIGATURE_ARTIFACTS = new Set([0x019F, 0x01A9, 0x01A1]);
+const IS_LETTER = /\p{L}/u;
+function isUnreadableAt(s, i){
+  const k = s.charCodeAt(i);
+  if(k === 0xFFFD) return true;
+  return PDF_LIGATURE_ARTIFACTS.has(k) && i > 0 && i < s.length - 1 && IS_LETTER.test(s[i-1]) && IS_LETTER.test(s[i+1]);
+}
+
 /* Serializacao COMPACTA do indice pra persistencia (decisao do autor 18/jul: persistir SIM).
    Frags viram arrays [start,end,page,x,y,w,h,conf,origem-codigo] (bbox 4 casas, conf 2) — um doc
    OCR de ~200 pags fica em poucos MB. O content vai JUNTO: e ele que permite reancorar
@@ -253,11 +272,18 @@ function extractionHealth(content, index){
   const flags = [];
   const len = (content||'').length;
   if(!len) return { ok:false, flags:['documento vazio (PDF escaneado sem camada de texto?). Rode o ◎ OCR'] };
+  // one pass over the characters, no allocation: the two `match(/.../g)` built an array with one
+  // string per space, millions of them on a large corpus, and this runs for every document listed
+  let spaces = 0, bad = 0;
+  for(let i = 0; i < len; i++){
+    const k = content.charCodeAt(i);
+    if(k === 32 || k === 10 || k === 9) spaces++;                          // espaco, \n, \t
+    else if(k === 0xFFFD || k === 0x25A0 || k === 0x25A1) bad++;           // � ■ □ (fonte com codificação quebrada)
+    else if(k >= 0x019F && k <= 0x01A9 && isUnreadableAt(content, i)) bad++;   // "Ɵ" for "ti" etc. (range test first: this loop runs per character of every listed document)
+  }
   if(len >= 400){
-    const spaces = (content.match(/[ \n\t]/g)||[]).length;
     if(spaces/len < 0.06) flags.push('texto quase sem espaços (PDF sem caractere de espaço). Rode o ◎ OCR');
   }
-  const bad = (content.match(/[�■□]/g)||[]).length;   // � ■ □ (fonte com codificação quebrada)
   if(bad > 3 && bad/len > 0.003) flags.push(bad+' caracteres ilegíveis (fonte com codificação quebrada). Rode o ◎ OCR');
   if(index && index.length){
     const ocr = index.filter(f=>f.origem==='ocr' && typeof f.conf==='number');
@@ -465,6 +491,14 @@ function qlPage(items, a, extra){
   const slice = items.slice(off, off+lim);
   return { items: slice, total: items.length, returned: slice.length,
     next_offset: (off+slice.length < items.length) ? off+slice.length : null, ...(extra||{}) };
+}
+/* The same envelope, building only the items ON THE PAGE (dec/2026). `fn` is a 1:1 map with no side
+   effects, so total, order and next_offset are exactly what qlPage(items.map(fn)) gave; list_codings
+   used to mask documents and resolve pages for every matching passage to return 100 of them, and
+   list_documents ran the extraction check on the whole corpus. */
+function qlPageMap(items, a, fn, extra){
+  const p = qlPage(items, a, extra);
+  return { ...p, items: p.items.map(x=>fn(x)) };
 }
 /* 'auto' = the gold standard WHERE it exists, individual work elsewhere — resolved per UNIT (the
    reconciled group, for codings: same document, same code, overlapping span; the document and
@@ -709,7 +743,7 @@ function makeQlToolRunner(ctx){
           const temData = list.every(d=>Number.isFinite(quando(d)));
           list.sort((x,y)=>(temData ? quando(x)-quando(y) : 0) || pos.get(x.id)-pos.get(y.id));
         }
-        return qlPage(list.map(d=>{
+        return qlPageMap(list, a, d=>{
           const saude = extractionHealth(d.content||'', (pdfIdx && pdfIdx[d.id]) ? pdfIdx[d.id].index : null);
           const pgs = pagesOf(d.id);
           const row = { id:d.id, name:d.name, length:(d.content||'').length, codings_count:nC[d.id]||0 };
@@ -721,7 +755,7 @@ function makeQlToolRunner(ctx){
                 value:v.value, layer:v.layer||'individual', author:authorLabel(v.author_name) }));
           }
           return row;
-        }), a, notes.length ? { notes } : null);
+        }, notes.length ? { notes } : null);
       }
       case 'get_document_content': {
         const d = docById[a.document_id];
@@ -913,7 +947,7 @@ function makeQlToolRunner(ctx){
         // cannot be verified against the served document.
         const semAncora = trechos.filter(g=>!(g.rep.span_start>=0 && g.rep.span_end>g.rep.span_start)).length;
         if(semAncora) notes.push(`${semAncora} trecho(s) sem âncora válida no documento: o campo quote veio vazio porque o texto guardado não pôde ser conferido contra o texto servido. Não trate como citação perdida do corpus — é defeito de ancoragem do dado.`);
-        return qlPage(trechos.map(codingRow), a, notes.length ? { notes } : null);
+        return qlPageMap(trechos, a, codingRow, notes.length ? { notes } : null);
       }
       case 'list_memos': {
         const escopos = ['project','document','code','coding'];
@@ -957,4 +991,4 @@ function makeQlToolRunner(ctx){
   return { run };
 }
 
-export { QL_PREAMBLE, QL_TOOLS, QL_LIMIT_DEF, QL_LIMIT_MAX, QL_WINDOW_DEF, QL_WINDOW_MAX, QL_SEARCH_PER_DOC, QL_SEARCH_TOTAL, makeQlToolRunner, unpackPdfIndex, qlArgsError, findMatches, maskRedactedContent, brokenRedactionAnchor, REDACTION_DESYNC_LABEL, REDACTED_LABEL, ancestorsOf, aggCounts, groupCodingSpans, extractionHealth, pageOfOffset, CAT_MULTI_SEP, catValueKey };
+export { QL_PREAMBLE, QL_TOOLS, QL_LIMIT_DEF, QL_LIMIT_MAX, QL_WINDOW_DEF, QL_WINDOW_MAX, QL_SEARCH_PER_DOC, QL_SEARCH_TOTAL, makeQlToolRunner, unpackPdfIndex, qlArgsError, findMatches, maskRedactedContent, brokenRedactionAnchor, REDACTION_DESYNC_LABEL, REDACTED_LABEL, ancestorsOf, aggCounts, groupCodingSpans, extractionHealth, isUnreadableAt, pageOfOffset, CAT_MULTI_SEP, catValueKey };
