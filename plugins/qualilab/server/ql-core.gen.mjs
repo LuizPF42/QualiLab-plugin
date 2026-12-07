@@ -228,6 +228,53 @@ function groupCodingSpans(list){
   return [...groups.values()];
 }
 
+/* IDENTIDADE DE CODIFICADOR — quem aplicou esta codificação, numa chave só.
+   `created_by` é o uuid de quem gravou COM SESSÃO VIVA. Toda codificação IMPORTADA chega com ele
+   NULO de propósito (ver a nota do `created_by:null` no importQDPX): quem importa não é o autor, e
+   o nome do autor real vem no `author_name` do arquivo de origem. Então identidade de pessoa é
+   `created_by` OU o nome, nunca só o primeiro.
+   ISTO É FONTE ÚNICA E PRECISA CONTINUAR SENDO. A regra já existia dentro do `useMemo` dos
+   `coders` do App (o filtro "Ver:"), e as três telas de Reconciliação a reescreveram como
+   `c.created_by` cru, em cinco lugares. O resultado é o pior tipo de divergência: num projeto
+   IMPORTADO todos os `created_by` são null, o Set colapsa em um, e a tela que existe para COMPARAR
+   codificadores anunciava "1 de 1" com um chip só e a borda de consenso nunca acendia — com cinco
+   pesquisadores no arquivo. Nada quebrava, nada avisava: a feature que justifica pesquisa coletiva
+   ficava muda. (O botão "Consolidar tudo feito por mim" NÃO entra nesta lista: ele compara com o
+   `userId` da sessão viva, o que é correto e continua igual — ver a nota no reconciliar.js.)
+   O prefixo `__nm__` evita que um nome colida com um uuid, e é o MESMO que o App já usava, para as
+   duas superfícies concordarem sobre quem são as pessoas.
+   DEVOLVE null quando não há nem uuid nem nome, e isso é um VALOR, não um erro: é o balde "sem
+   autoria conhecida". Quem CONTA pessoas pode mantê-lo (a Reconciliação mantém, e um bucket null é
+   um codificador anônimo de verdade); quem precisa de rótulo o traduz na hora — os Gráficos fazem
+   `coderKey(c) || '__nm__anônimo'`, porque ali toda codificação tem de cair em alguma barra. */
+function coderKey(c){
+  if(!c) return null;
+  if(c.created_by) return c.created_by;
+  return c.author_name ? '__nm__' + c.author_name : null;
+}
+
+/* PROVENIENCIA DA CODIFICACAO (S8 do to-do) — de onde veio o julgamento que criou ESTA linha.
+   Tres valores, e o vocabulario e o que a `ia_memory.source` ja usava ('ai'|'manual'), para a
+   mesma ideia nao ganhar um segundo vocabulario:
+     'manual'    julgamento humano direto, aplicado no leitor. E o caso comum, e por isso o DEFAULT;
+     'ai'        sugerido por modelo e aprovado item a item numa tela de IA;
+     'agreement' concordancia registrada na Reconciliacao, ou seja, com a resposta alheia JA VISIVEL.
+   AUSENTE VALE 'manual', E E ISSO QUE TORNA A COLUNA BARATA: nenhum caminho de escrita que ja
+   existia precisou mudar (rascunho e arquivo simplesmente nao gravam o campo; na nuvem o Postgres
+   poe o default), projeto antigo continua lendo certo, e so os dois caminhos NAO-manuais carimbam.
+   Quem le passa por aqui em vez de tocar `c.source` cru — senao "ausente" viraria undefined em
+   comparacao e um `!== 'ai'` acidental leria projeto antigo como assistido.
+   POR QUE 'agreement' E VALOR PROPRIO, e nao sinonimo de 'manual': concordar vendo quem codificou
+   o que nao e o mesmo dado que codificar sozinho, e a aba Codificadores dos Graficos mede
+   concordancia justamente sobre a camada individual — sem separar os dois, o gesto de concordar
+   inflaria em silencio a medida que ele deveria alimentar. E o mesmo vicio que o modo cego do
+   Sugerir Categorizacao existe para evitar: avaliador que ja viu a resposta nao mede, confere.
+   TETO HONESTO (a escrever na tela junto de qualquer numero): proveniencia marca o que passou
+   PELO APP. Copiar de outra aba e colar continua saindo como 'manual', e nenhuma ferramenta
+   alcanca isso. O que ela faz e tornar o caminho honesto o mais facil. */
+const CODING_SOURCES = { MANUAL:'manual', AI:'ai', AGREEMENT:'agreement' };
+const codingSource = (c)=> (c && c.source) || CODING_SOURCES.MANUAL;
+
 /* Text the PDF declares but that cannot be read (dec/2026). Two kinds:
    - U+FFFD, the replacement character (it is what cleanTextControls leaves of a U+0000);
    - a ligature declared as ANOTHER letter. A Word document in Calibri printed to PDF (Microsoft Print to
@@ -382,7 +429,9 @@ Código: um rótulo do esquema de análise, organizado em árvore. Código COM F
 Trecho (coding): a aplicação de UM código a UM intervalo de caracteres de UM documento, por UM codificador, em UMA camada. Dois códigos no mesmo intervalo são dois trechos. Já o MESMO código no MESMO intervalo, aplicado por várias pessoas, são várias codificações de um pedaço de texto só: list_codings devolve esse pedaço UMA vez, com o campo codings listando cada aplicação — três pessoas concordando não é evidência três vezes maior.
 Camada: "individual" é o trabalho de cada pesquisador; "final" é o gabarito consolidado da equipe. Quando as duas existem, a final é a que a equipe sustenta.
 Categoria (atributo): um campo preenchido por documento (tipo, ano, tribunal). É metadado do documento, não codificação de trecho.
-Memo: texto escrito pelo pesquisador sobre o projeto, um documento, um código ou um trecho. É o raciocínio dele, não dado bruto.
+Memo: texto escrito pelo pesquisador sobre o projeto, um documento, um código ou um trecho. É o raciocínio dele, não dado bruto. O memo de um trecho é a NOTA ANALÍTICA dele: vem no campo memo de cada aplicação em list_codings, e em list_memos com escopo coding.
+Proveniência (source): uma aplicação em list_codings sem o campo source foi feita à mão. "ai" é sugestão de um modelo que o pesquisador revisou e aprovou; "agreement" é um Concordo.
+Concordo e Discordo: num projeto coletivo, cada codificador revisa os trechos dos outros. Concordar grava uma codificação DELE no mesmo trecho, com source "agreement": conta como trabalho dele, mas nasceu de concordar com outra pessoa, não de uma leitura independente. Discordar registra que, para ele, aquele código NÃO se aplica ali; não é codificação, e vem no campo disagreements do trecho, com quem discordou. Trecho alheio sem nenhum dos dois ainda não foi revisado por aquela pessoa: não leia silêncio como recusa.
 
 Conduta, sem exceção:
 1. Chame get_project antes de qualquer outra coisa.
@@ -400,7 +449,7 @@ const QL_LAYER_PARAM = { type:'string', enum:['auto','final','individual','all']
 const QL_TOOLS = [
   {
     name: 'get_project',
-    description: 'Retrato do projeto e do que existe nele. CHAME ANTES DE QUALQUER OUTRA FERRAMENTA: é aqui que você descobre se o projeto é individual ou coletivo, quais codificadores existem, se há gabarito (camada final), quais categorias podem filtrar documentos e quanto do corpus está sob censura. Se redaction.codings for maior que zero, avise o pesquisador, uma vez, de que a análise corre sobre texto parcialmente mascarado.',
+    description: 'Retrato do projeto e do que existe nele. CHAME ANTES DE QUALQUER OUTRA FERRAMENTA: é aqui que você descobre se o projeto é individual ou coletivo, quais codificadores existem, se há gabarito (camada final), quais categorias podem filtrar documentos e quanto do corpus está sob censura. Se redaction.codings for maior que zero, avise o pesquisador, uma vez, de que a análise corre sobre texto parcialmente mascarado. review conta os Concordo e os Discordo da revisão entre codificadores; disagreements nulo quer dizer que as discordâncias não puderam ser lidas, não que não há nenhuma.',
     parameters: { type:'object', properties:{} },
   },
   {
@@ -459,7 +508,7 @@ const QL_TOOLS = [
   },
   {
     name: 'list_codings',
-    description: 'Os trechos codificados, com o texto de cada um. É a evidência: quando você afirma que o corpus diz algo, a citação sai daqui ou de get_document_content. O campo quote é o texto real do documento naquele intervalo — cite verbatim, e nunca atribua a um codificador o que veio de outro, nem trate trabalho individual de uma pessoa como posição da equipe. Um item é UM PEDAÇO DE TEXTO, não uma aplicação de código: quando o mesmo intervalo recebeu o mesmo código de mais de um codificador (ou de um codificador e do gabarito), o item traz coding_count e codings — uma entrada por aplicação, com autor e camada — no lugar dos campos author/layer do topo. Trechos de códigos de censura não são listados.',
+    description: 'Os trechos codificados, com o texto de cada um. É a evidência: quando você afirma que o corpus diz algo, a citação sai daqui ou de get_document_content. O campo quote é o texto real do documento naquele intervalo — cite verbatim, e nunca atribua a um codificador o que veio de outro, nem trate trabalho individual de uma pessoa como posição da equipe. Um item é UM PEDAÇO DE TEXTO, não uma aplicação de código: quando o mesmo intervalo recebeu o mesmo código de mais de um codificador (ou de um codificador e do gabarito), o item traz coding_count e codings — uma entrada por aplicação, com autor e camada — no lugar dos campos author/layer do topo. Cada aplicação traz memo (a nota analítica sobre o trecho) quando houver, e source quando não foi feita à mão. O item traz disagreements quando alguém registrou Discordo naquele trecho. Para achar a revisão sem ler o corpus inteiro, use review. Trechos de códigos de censura não são listados.',
     parameters: { type:'object', properties:{
       code_id: { type:'string', description:'id como retornado por list_codes' },
       include_descendants: { type:'boolean', description:'inclui a subárvore do código (padrão falso)' },
@@ -467,6 +516,7 @@ const QL_TOOLS = [
       layer: QL_LAYER_PARAM,
       author: { type:'string', description:'nome exato como listado em get_project.coders; traz o trabalho dessa pessoa em qualquer camada' },
       order: { type:'string', enum:['spread','document'], description:'spread (padrão): um trecho de cada documento antes do segundo de qualquer um, para a primeira página cobrir o corpus; document: documento a documento, na ordem do texto' },
+      review: { type:'string', enum:['agreed','disagreed'], description:'agreed: só trechos com ao menos um Concordo; disagreed: só trechos com ao menos um Discordo' },
       offset: { type:'integer' }, limit: { type:'integer' },
     } },
   },
@@ -602,6 +652,34 @@ function makeQlToolRunner(ctx){
   const kidsOf = {}; codes.forEach(c=>{ if(c.parent_id) (kidsOf[c.parent_id] = kidsOf[c.parent_id] || []).push(c); });
   const memoOf = {}; (memos||[]).forEach(m=>{ memoOf[m.scope+':'+m.target_id] = m; });
   const codingById = {}; allCodings.forEach(c=>{ codingById[c.id] = c; });
+  // CONCORDO / DISCORDO. The agreement is a coding (source 'agreement'), so it was already in
+  // allCodings; the disagreement lives in its own table (coding_disagreements) and arrives in
+  // ctx.disagreements. Not an array = NOT READ (the screen still loading it, or the read failed),
+  // which is not "none": without the difference the model would read a network failure as
+  // consensus (M6). get_project says null and review:'disagreed' refuses.
+  const dissentLida = Array.isArray(ctx.disagreements);
+  const sobrepoe = (x, y) => x.span_start < y.span_end && y.span_start < x.span_end;
+  const individuaisDe = {};
+  allCodings.forEach(c=>{ if(!redIds.has(c.code_id) && c.layer!=='final') (individuaisDe[c.document_id+':'+c.code_id] = individuaisDe[c.document_id+':'+c.code_id] || []).push(c); });
+  // Live = on an analytic code, anchored, and with no individual coding of the SAME person with the
+  // same code over it: the own/agreed > disagreed precedence of agreementState, which the
+  // Reconciliation follows. Identity by coderKey, because an imported disagreement has created_by
+  // null. Censorship codes are out like everywhere here, and the stored quote is never served.
+  const dissentVivo = (dissentLida ? ctx.disagreements : []).filter(d => d && codeById[d.code_id] && !redIds.has(d.code_id)
+    && docById[d.document_id] && d.span_end > d.span_start
+    && !(individuaisDe[d.document_id+':'+d.code_id] || []).some(c => coderKey(c) === coderKey(d) && sobrepoe(c, d)));
+  const dissentDe = {};
+  dissentVivo.forEach(d=>{ (dissentDe[d.document_id+':'+d.code_id] = dissentDe[d.document_id+':'+d.code_id] || []).push(d); });
+  // who disagrees with ONE excerpt: same code, overlapping span, each person once
+  const dissentOf = c => {
+    const vistos = new Set(), out = [];
+    for(const d of (dissentDe[c.document_id+':'+c.code_id] || [])){
+      const k = coderKey(d);
+      if(!sobrepoe(c, d) || vistos.has(k)) continue;
+      vistos.add(k); out.push(d);
+    }
+    return out;
+  };
   const analyticCodings = allCodings.filter(c=>!redIds.has(c.code_id));
   // Counts over ANALYTIC codings only. A censorship code living under an analytic family used to add
   // its marks to the family total, which then disagreed with what list_codings returns for it.
@@ -654,12 +732,17 @@ function makeQlToolRunner(ctx){
       // adversarial review. The omission is declared in the list_codings envelope notes.
       quote: (c.span_start>=0 && c.span_end>c.span_start) ? m.slice(c.span_start, c.span_end) : '',
       ...(pg!=null ? { page:pg } : {}) };
-    const quem = x => { const nota = memoOf['coding:'+x.id];
+    // source only when it is not manual: absent = by hand, as the preamble says, so the dominant
+    // case costs no tokens
+    const quem = x => { const nota = memoOf['coding:'+x.id]; const origem = codingSource(x);
       return { layer: x.layer||'individual', author: authorLabel(x.author_name), created_at: x.created_at,
+        ...(origem !== CODING_SOURCES.MANUAL ? { source:origem } : {}),
         ...(nota ? { memo:nota.content } : {}) }; };
+    const dis = dissentOf(c).map(d=>({ author:authorLabel(d.author_name), created_at:d.created_at }));
+    const revisao = dis.length ? { disagreements:dis } : {};
     return g.items.length === 1
-      ? { id:c.id, ...base, ...quem(c) }
-      : { ...base, coding_count: g.items.length, codings: g.items.map(x=>({ id:x.id, ...quem(x) })) };
+      ? { id:c.id, ...base, ...quem(c), ...revisao }
+      : { ...base, coding_count: g.items.length, codings: g.items.map(x=>({ id:x.id, ...quem(x) })), ...revisao };
   };
 
   async function run(name, args){
@@ -682,6 +765,8 @@ function makeQlToolRunner(ctx){
           layers_present: [...new Set(allCodings.map(c=>c.layer||'individual'))],
           counts: { documents: docs.length, codes: codes.filter(c=>!redIds.has(c.id)).length,
             codings: analyticCodings.length, corpus_chars: docs.reduce((s,d)=>s+(d.content||'').length, 0) },
+          review: { agreements: analyticCodings.filter(c=>codingSource(c)===CODING_SOURCES.AGREEMENT).length,
+            disagreements: dissentLida ? dissentVivo.length : null },
           categories: (cats||[]).map(c=>({ id:c.id, name:c.name, kind:c.kind, ...((c.options||[]).length ? { options:c.options } : {}) })),
           redaction: { codes: redIds.size, codings: redC.length, chars_masked: mascarados,
             code_names: codes.filter(c=>redIds.has(c.id)).map(c=>c.name) },
@@ -889,12 +974,16 @@ function makeQlToolRunner(ctx){
       case 'list_codings': {
         const ordem = a.order || 'spread';
         if(!['spread','document'].includes(ordem)) return { error:`order inválido: ${ordem}`, hint:'use spread (padrão: um trecho de cada documento por vez) ou document (documento a documento)' };
-        let rows = analyticCodings;
+        let rows = analyticCodings, alvo = null;
         if(a.code_id){
           if(!codeById[a.code_id]) return { error:'code_id desconhecido', hint:'os ids de código vêm de list_codes' };
-          const alvo = a.include_descendants ? subtree(a.code_id) : new Set([a.code_id]);
+          alvo = a.include_descendants ? subtree(a.code_id) : new Set([a.code_id]);
           rows = rows.filter(c=>alvo.has(c.code_id));
         }
+        if(a.review != null && !['agreed','disagreed'].includes(a.review))
+          return { error:`review inválido: ${a.review}`, hint:'use agreed (trechos com ao menos um Concordo) ou disagreed (com ao menos um Discordo)' };
+        if(a.review === 'disagreed' && !dissentLida)
+          return { error:'as discordâncias deste projeto não puderam ser lidas', hint:'não conclua que não há nenhuma; diga ao pesquisador que a lista de discordâncias não está disponível agora' };
         if(a.document_id){
           if(!docById[a.document_id]) return { error:'document_id desconhecido', hint:'os ids vêm de list_documents' };
           rows = rows.filter(c=>c.document_id===a.document_id);
@@ -942,6 +1031,15 @@ function makeQlToolRunner(ctx){
         }
         if(trechos.length < rows.length)
           notes.push(`${rows.length} codificações do mesmo texto consolidadas em ${trechos.length} trecho(s): quando mais de um codificador (ou o gabarito) marca o MESMO intervalo com o MESMO código, o trecho vem uma vez e o campo codings lista cada aplicação, com autor e camada. O counts.codings de get_project conta aplicações, não trechos.`);
+        if(a.review === 'agreed') trechos = trechos.filter(g=>g.items.some(x=>codingSource(x)===CODING_SOURCES.AGREEMENT));
+        if(a.review === 'disagreed'){
+          trechos = trechos.filter(g=>dissentOf(g.rep).length);
+          // A disagreement nobody's listed excerpt covers (the coding was deleted, or the layer or
+          // author filter left it out) would vanish from a list asked for disagreements: counted.
+          const cobre = d => trechos.some(g=>g.rep.document_id===d.document_id && g.rep.code_id===d.code_id && sobrepoe(g.rep, d));
+          const fora = dissentVivo.filter(d=>(!a.document_id || d.document_id===a.document_id) && (!alvo || alvo.has(d.code_id)) && !cobre(d)).length;
+          if(fora) notes.push(`${fora} discordância(s) dentro deste filtro de documento e código não aparecem na lista: nenhum trecho listado aqui as cobre (o trecho discordado foi apagado, ou ficou fora do filtro de camada ou de autor). Não as conte como inexistentes.`);
+        }
         // Declared, never silent (same rule as every other partial result in this envelope):
         // a coding whose anchor is invalid ships with an empty quote, because the stored text
         // cannot be verified against the served document.
@@ -991,4 +1089,4 @@ function makeQlToolRunner(ctx){
   return { run };
 }
 
-export { QL_PREAMBLE, QL_TOOLS, QL_LIMIT_DEF, QL_LIMIT_MAX, QL_WINDOW_DEF, QL_WINDOW_MAX, QL_SEARCH_PER_DOC, QL_SEARCH_TOTAL, makeQlToolRunner, unpackPdfIndex, qlArgsError, findMatches, maskRedactedContent, brokenRedactionAnchor, REDACTION_DESYNC_LABEL, REDACTED_LABEL, ancestorsOf, aggCounts, groupCodingSpans, extractionHealth, isUnreadableAt, pageOfOffset, CAT_MULTI_SEP, catValueKey };
+export { QL_PREAMBLE, QL_TOOLS, QL_LIMIT_DEF, QL_LIMIT_MAX, QL_WINDOW_DEF, QL_WINDOW_MAX, QL_SEARCH_PER_DOC, QL_SEARCH_TOTAL, makeQlToolRunner, unpackPdfIndex, qlArgsError, findMatches, maskRedactedContent, brokenRedactionAnchor, REDACTION_DESYNC_LABEL, REDACTED_LABEL, ancestorsOf, aggCounts, groupCodingSpans, extractionHealth, isUnreadableAt, coderKey, CODING_SOURCES, codingSource, pageOfOffset, CAT_MULTI_SEP, catValueKey };

@@ -37,7 +37,7 @@ import { createInterface } from "node:readline";
 import { lerZip } from "./zip.mjs";
 import { QL_PREAMBLE, QL_TOOLS, makeQlToolRunner, unpackPdfIndex, qlArgsError } from "./ql-core.gen.mjs";
 
-const VERSAO = "1.5.20";
+const VERSAO = "1.5.21";
 
 /* ------------------------------------------------------------------------------------------
  * As TRÊS diferenças deliberadas em relação à porta A — e só elas (documentadas no README):
@@ -126,6 +126,9 @@ function montaContexto(db, pdfIdx) {
     projectMode: meta.mode || "individual",
     docs: db.documents, codes: db.codes, cats: db.categories,
     allCodings: db.codings, allValues: db.doc_values, memos: db.memos,
+    // Discordo (1.5.21). A file without the key predates it (app 1.4.62), so it has none: an empty
+    // list, not "could not be read" (that null is the screen's case, a read that failed).
+    disagreements: Array.isArray(db.disagreements) ? db.disagreements : [],
     coders: autores.map(n => ({ name: n })),   // diferença 3: autores dos trechos
     pdfIdx,
   };

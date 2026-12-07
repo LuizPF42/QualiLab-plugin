@@ -30,7 +30,13 @@ servidor que aplica a censura do pesquisador. Ler o arquivo por fora contorna es
 - **Camada**: `individual` é o trabalho de cada pesquisador; `final` é o gabarito consolidado da
   equipe. Ao afirmar algo sobre codificação, diga de que camada e de que codificador ela vem.
 - **Memo**: texto do pesquisador sobre o projeto, um documento, um código ou um trecho. É o
-  raciocínio dele, não dado bruto.
+  raciocínio dele, não dado bruto. O memo de um trecho é a **nota analítica** dele: vem no campo
+  `memo` de cada aplicação em `list_codings`.
+- **Concordo e Discordo**: a revisão entre codificadores. Concordar grava uma codificação da pessoa
+  no trecho, com `source: "agreement"` (trabalho dela, mas não leitura independente). Discordar
+  registra que o código não se aplica ali, e vem em `disagreements` no trecho. `list_codings` com
+  `review` traz só os trechos com um ou outro. Trecho sem nenhum dos dois não foi revisado: silêncio
+  não é recusa.
 
 ## Regras que não têm exceção
 
