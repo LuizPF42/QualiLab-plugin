@@ -1,8 +1,8 @@
 # Privacidade
 
-Vale para as três formas de instalar o QualiLab no seu assistente: a extensão `.mcpb` do Claude
-Desktop, o plugin do Claude Code/Cowork e o plugin do ChatGPT/Codex. Todas rodam o mesmo servidor,
-na sua máquina.
+Vale para todas as formas de instalar o QualiLab no seu assistente: o plugin do marketplace (app
+do Claude, Claude Code, ChatGPT/Codex), a extensão `.mcpb` do app do Claude e a extensão do Gemini
+CLI. Todas rodam o mesmo servidor, na sua máquina.
 
 ## O que este pacote coleta
 
@@ -41,16 +41,17 @@ As faixas que você marcou como sensíveis no QualiLab chegam ao modelo mascarad
 comprimento do texto, então as posições continuam válidas. Os códigos de censura, os trechos que os
 aplicam e os memos que os definem ficam fora do que é servido — eles diriam onde estava o quê.
 
-**Onde isso é uma fronteira real:** no chat do Claude Desktop (a extensão `.mcpb`). Ali o modelo não
-tem acesso ao seu disco, e o único caminho até o corpus é o servidor — que sempre mascara.
+**Onde isso é uma fronteira real:** numa conversa em que o modelo não tem acesso ao seu disco. Ali
+o único caminho até o corpus é o servidor — que sempre mascara.
 
-**Onde não é, e isso precisa ser dito:** em clientes agênticos (Claude Cowork, Claude Code,
-ChatGPT/Codex) o modelo tem ferramentas de arquivo próprias, e o `.qualilab` é um formato de
+**Onde não é, e isso precisa ser dito:** quando o modelo tem ferramentas de arquivo próprias
+(Claude Code, ChatGPT/Codex, e o app do Claude quando a conversa alcança as suas pastas), o
+`.qualilab` é um formato de
 trabalho que carrega o texto **cru**. Se o assistente abrir o arquivo por fora — em vez de usar
 estas ferramentas — ele lê sem máscara. O servidor é o caminho conveniente e correto, não uma
 tranca. Nessas superfícies, trate a censura como uma convenção respeitada pelo assistente, não como
-uma garantia técnica; se a garantia for indispensável, use a extensão `.mcpb` no chat do Claude
-Desktop.
+uma garantia técnica; se a garantia for indispensável, use o QualiLab numa conversa que não tenha
+acesso às suas pastas.
 
 ## O que a censura nunca cobriu
 

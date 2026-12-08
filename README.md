@@ -6,7 +6,7 @@ memos. O assistente passa a **pedir** o material em vez de recebê-lo colado num
 
 ## Antes de instalar, o que isto faz e o que não faz
 
-O seu cliente vai avisar, em vermelho, que extensões de terceiros não são controladas pelo
+O seu cliente vai avisar, em vermelho, que plugins e extensões de terceiros não são controlados pelo
 fornecedor. O aviso é justo, e a resposta é esta:
 
 - **Só leitura.** Nenhuma das ferramentas escreve. O seu `.qualilab` não é alterado, e nada é
@@ -17,12 +17,12 @@ fornecedor. O aviso é justo, e a resposta é esta:
   Não há nuvem do QualiLab envolvida.
 - **A censura do pesquisador é aplicada no servidor.** Faixas marcadas como sensíveis chegam ao
   modelo mascaradas com `█`, e a máscara preserva o comprimento do texto — as posições de caractere
-  continuam válidas. **Onde isso é uma fronteira real:** no chat do Claude Desktop (o `.mcpb`), em
-  que o modelo não alcança o disco e o servidor é o único caminho até o corpus. **Onde não é:** em
-  clientes agênticos (Cowork, Claude Code, ChatGPT/Codex, Antigravity) o assistente tem ferramentas de arquivo
-  próprias, e o `.qualilab` é um formato de trabalho que carrega o texto **cru** — se ele abrir o
-  arquivo por fora, lê sem máscara. Ali a censura é convenção respeitada, não tranca. Detalhes em
-  [PRIVACY.md](PRIVACY.md).
+  continuam válidas. **Onde isso é uma fronteira real:** numa conversa em que o assistente não tem
+  ferramentas de arquivo próprias, e o servidor é o único caminho até o corpus. **Onde não é:**
+  quando ele tem (Claude Code, ChatGPT/Codex, Antigravity, e o app do Claude quando a conversa
+  alcança as suas pastas). O `.qualilab` é um formato de trabalho que carrega o texto **cru** — se
+  o assistente abrir o arquivo por fora, lê sem máscara. Ali a censura é convenção respeitada, não
+  tranca. Detalhes em [PRIVACY.md](PRIVACY.md).
 - **Projeto que declara não usar IA não abre aqui.** Desde a 1.4.32, o QualiLab deixa desligar os
   recursos de IA de um projeto (Projeto → Recursos de IA), e essa decisão viaja dentro do
   `.qualilab`. Este pacote a respeita: com **um arquivo só**, ele sobe e toda ferramenta responde
@@ -37,7 +37,8 @@ fornecedor. O aviso é justo, e a resposta é esta:
 
 | Cliente | Instalação | Precisa de Node.js? |
 | :-- | :-- | :-- |
-| **App do Claude** — chat **e** Cowork | arquivo `.mcpb` (Releases) | **não** — o app fornece o runtime |
+| **App do Claude** (recomendado) | marketplace deste repo | **sim**, `node` no PATH |
+| **App do Claude** sem Node | arquivo `.mcpb` (Releases) | **não** — o app fornece o runtime |
 | ChatGPT (app) / Codex | marketplace deste repo | **não** — o app provisiona o runtime dele |
 | Claude Code no terminal | marketplace deste repo | **sim**, `node` no PATH |
 | **Gemini CLI** | `gemini extensions install` | **já está lá** — o Gemini CLI é um programa Node |
@@ -45,15 +46,17 @@ fornecedor. O aviso é justo, e a resposta é esta:
 | **Google Antigravity** (IDE / CLI / 2.0) | copiar a pasta do plugin | **sim**, `node` no PATH |
 | Gemini (app de chat, gemini.google.com) | **não dá** — veja abaixo | — |
 
-**Se você usa o aplicativo do Claude, instale a extensão `.mcpb` e pare por aí.** Ela atende as
-duas superfícies do app — o **chat** e o **Cowork** — e não exige instalar nada: o runtime vem
-junto com o Claude Desktop. (Medido: uma extensão instalada em *Configurações → Extensões* responde
-também nas sessões de modo agente.) O marketplace deste repositório **não** dá ferramenta nenhuma
-ao chat, então ele não substitui a extensão.
+**No aplicativo do Claude, instale pelo marketplace deste repositório.** As ferramentas aparecem
+nas conversas do app, e as versões novas chegam sozinhas, porque quem as entrega é o marketplace.
+O preço é o `node` no PATH do sistema. **Sem Node, use a extensão `.mcpb`**: ela traz o runtime
+junto com o app e não exige instalar nada, mas não se atualiza sozinha.
 
-O marketplace serve dois casos: o **ChatGPT/Codex** — onde o app resolve o runtime sozinho, também
-sem instalar nada — e o **Claude Code no terminal**, que é o único caminho em que o `node` precisa
-estar no PATH do sistema. Se for o seu caso e você não tem Node, instale a versão LTS em
+**Instale um OU outro, nunca os dois.** Com os dois, o assistente recebe dois conjuntos iguais de
+ferramentas sobre a mesma pasta e fica perguntando qual usar.
+
+O marketplace serve também o **ChatGPT/Codex** — onde o app resolve o runtime sozinho, sem instalar
+nada — e o **Claude Code no terminal**. No app do Claude e no Claude Code, o `node` precisa estar
+no PATH do sistema. Se for o seu caso e você não tem Node, instale a versão LTS em
 [nodejs.org](https://nodejs.org) e **reinicie o computador** (ou pelo menos saia e entre de novo na
 sua conta).
 
@@ -84,29 +87,42 @@ cliente. O arquivo é um `.cmd` de vinte linhas: dá para ler antes de confiar.
 > funciona — a extensão diz na conversa o que está faltando, em vez de falhar sem explicação.
 > Como exportar o arquivo do QualiLab está em [Usar](#usar).
 
-### Aplicativo do Claude — chat e Cowork (recomendado, sem instalar nada)
+### Aplicativo do Claude (recomendado: pelo marketplace)
 
-Baixe o `qualilab.mcpb` da [última Release](../../releases/latest) e instale em
-**Configurações → Extensões → Configurações avançadas**. Só isso: as ferramentas passam a existir
-tanto no chat quanto no Cowork, e nenhum runtime precisa ser instalado.
+Precisa de `node` no PATH (veja acima). Na tela de **Plugins** do app (em Configurações), clique em
+**Adicionar marketplace** e escreva no campo **URL**:
 
-> Duplo clique no arquivo e arrastar para a janela **não funcionam** na versão do Claude Desktop
-> distribuída pela Microsoft Store, e não é defeito do pacote — aquele pacote não declara
-> associação de tipo de arquivo. Use o menu.
+```
+LuizPF42/QualiLab-plugin
+```
+
+Depois **Sincronizar**, e instale o plugin `qualilab` que aparece na lista. Abra uma conversa nova
+e peça para listar os projetos do QualiLab.
+
+> O endereço é o **deste** repositório, `LuizPF42/QualiLab-plugin`, e não o do aplicativo QualiLab.
+> Com outro endereço, o app responde que "este repositório não é um marketplace" — o aviso é sobre
+> o endereço, não sobre o pacote.
+
+### Aplicativo do Claude sem Node (extensão `.mcpb`)
+
+Baixe o `qualilab.mcpb` da [última Release](../../releases/latest) e, com o app do Claude aberto,
+**dê duplo clique no arquivo**: o app abre a tela de instalação da extensão. Nenhum runtime precisa
+ser instalado. Se você já instalou pelo marketplace, não instale a extensão também.
+
+> O lugar da instalação de extensão nas Configurações muda entre versões do app (a ajuda da
+> Anthropic cita *Configurações → App para desktop → Gerenciar* ao lado de *Extensões*, e antes era
+> *Configurações → Extensões*). O duplo clique dispensa achar o menu; medido em dezembro de 2026,
+> inclusive na versão da Microsoft Store, onde antes ele não funcionava.
 
 > **A extensão não se atualiza sozinha.** Um `.mcpb` instalado deste jeito é uma cópia local: nada
 > nele aponta de volta para este repositório, então versão nova não chega. Para atualizar, baixe o
 > `.mcpb` da [última Release](../../releases/latest) e instale por cima — vale a pena conferir de
-> vez em quando. (O plugin do Claude Code/Cowork e do Codex, abaixo, **se atualiza**: lá quem
-> entrega versão nova é o marketplace.)
+> vez em quando. (Pelo marketplace, no app do Claude, no Claude Code e no Codex, a versão nova
+> chega sozinha.)
 
 ### Claude Code no terminal
 
-É o único caminho que exige `node` no PATH (veja a tabela acima). No aplicativo do Claude, prefira
-a extensão.
-
-Em **Adicionar marketplace**, o campo **URL** é `LuizPF42/QualiLab-plugin` — depois
-**Sincronizar**, e instale o plugin `qualilab`. Na linha de comando:
+Exige `node` no PATH (veja a tabela acima). O marketplace é o mesmo do app do Claude:
 
 ```
 /plugin marketplace add LuizPF42/QualiLab-plugin
@@ -247,8 +263,8 @@ na extensão do Claude Desktop, viaja junto do servidor.
 
 E se você abrir a conversa sem saber o que pedir, há três pontos de partida prontos: **explorar
 projeto**, **mapear o esquema de códigos** e **reunir evidências de um código** — cada um já na
-ordem certa de chamadas. Eles aparecem na interface da extensão do Claude Desktop, e como
-comandos de barra no Gemini CLI.
+ordem certa de chamadas. Eles aparecem na interface do app do Claude, e como comandos de barra
+no Gemini CLI.
 
 Elas devolvem **janelas** do corpus, não o corpus inteiro: o assistente lê trechos, e boas
 respostas dependem de ele dizer de onde tirou o que afirma. As descrições das ferramentas pedem
