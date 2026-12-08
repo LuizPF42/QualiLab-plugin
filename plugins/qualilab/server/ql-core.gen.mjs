@@ -431,7 +431,7 @@ Camada: "individual" é o trabalho de cada pesquisador; "final" é o gabarito co
 Categoria (atributo): um campo preenchido por documento (tipo, ano, tribunal). É metadado do documento, não codificação de trecho.
 Memo: texto escrito pelo pesquisador sobre o projeto, um documento, um código ou um trecho. É o raciocínio dele, não dado bruto. O memo de um trecho é a NOTA ANALÍTICA dele: vem no campo memo de cada aplicação em list_codings, e em list_memos com escopo coding.
 Proveniência (source): uma aplicação em list_codings sem o campo source foi feita à mão. "ai" é sugestão de um modelo que o pesquisador revisou e aprovou; "agreement" é um Concordo.
-Concordo e Discordo: num projeto coletivo, cada codificador revisa os trechos dos outros. Concordar grava uma codificação DELE no mesmo trecho, com source "agreement": conta como trabalho dele, mas nasceu de concordar com outra pessoa, não de uma leitura independente. Discordar registra que, para ele, aquele código NÃO se aplica ali; não é codificação, e vem no campo disagreements do trecho, com quem discordou. Trecho alheio sem nenhum dos dois ainda não foi revisado por aquela pessoa: não leia silêncio como recusa.
+Concordo e Discordo: num projeto coletivo, cada codificador revisa os trechos dos outros. Concordar grava uma codificação DELE no mesmo trecho, com source "agreement": conta como trabalho dele, mas nasceu de concordar com outra pessoa, não de uma leitura independente. Discordar registra que, para ele, aquele código NÃO se aplica ali; não é codificação, e vem no campo disagreements do trecho, com quem discordou e, quando ele escreveu, o reason (a justificativa dele). A justificativa de um Concordo é o memo daquela aplicação. Trecho alheio sem nenhum dos dois ainda não foi revisado por aquela pessoa: não leia silêncio como recusa.
 
 Conduta, sem exceção:
 1. Chame get_project antes de qualquer outra coisa.
@@ -508,7 +508,7 @@ const QL_TOOLS = [
   },
   {
     name: 'list_codings',
-    description: 'Os trechos codificados, com o texto de cada um. É a evidência: quando você afirma que o corpus diz algo, a citação sai daqui ou de get_document_content. O campo quote é o texto real do documento naquele intervalo — cite verbatim, e nunca atribua a um codificador o que veio de outro, nem trate trabalho individual de uma pessoa como posição da equipe. Um item é UM PEDAÇO DE TEXTO, não uma aplicação de código: quando o mesmo intervalo recebeu o mesmo código de mais de um codificador (ou de um codificador e do gabarito), o item traz coding_count e codings — uma entrada por aplicação, com autor e camada — no lugar dos campos author/layer do topo. Cada aplicação traz memo (a nota analítica sobre o trecho) quando houver, e source quando não foi feita à mão. O item traz disagreements quando alguém registrou Discordo naquele trecho. Para achar a revisão sem ler o corpus inteiro, use review. Trechos de códigos de censura não são listados.',
+    description: 'Os trechos codificados, com o texto de cada um. É a evidência: quando você afirma que o corpus diz algo, a citação sai daqui ou de get_document_content. O campo quote é o texto real do documento naquele intervalo — cite verbatim, e nunca atribua a um codificador o que veio de outro, nem trate trabalho individual de uma pessoa como posição da equipe. Um item é UM PEDAÇO DE TEXTO, não uma aplicação de código: quando o mesmo intervalo recebeu o mesmo código de mais de um codificador (ou de um codificador e do gabarito), o item traz coding_count e codings — uma entrada por aplicação, com autor e camada — no lugar dos campos author/layer do topo. Cada aplicação traz memo (a nota analítica sobre o trecho) quando houver, e source quando não foi feita à mão. O item traz disagreements quando alguém registrou Discordo naquele trecho, com reason (a justificativa de quem discordou) quando houver; a justificativa de um Concordo é o memo daquela aplicação. Para achar a revisão sem ler o corpus inteiro, use review. Trechos de códigos de censura não são listados.',
     parameters: { type:'object', properties:{
       code_id: { type:'string', description:'id como retornado por list_codes' },
       include_descendants: { type:'boolean', description:'inclui a subárvore do código (padrão falso)' },
@@ -738,7 +738,8 @@ function makeQlToolRunner(ctx){
       return { layer: x.layer||'individual', author: authorLabel(x.author_name), created_at: x.created_at,
         ...(origem !== CODING_SOURCES.MANUAL ? { source:origem } : {}),
         ...(nota ? { memo:nota.content } : {}) }; };
-    const dis = dissentOf(c).map(d=>({ author:authorLabel(d.author_name), created_at:d.created_at }));
+    // reason (dez/2026): the justification of who disagreed, only when written (like memo: the common case costs no tokens)
+    const dis = dissentOf(c).map(d=>({ author:authorLabel(d.author_name), created_at:d.created_at, ...(d.reason && String(d.reason).trim() ? { reason:String(d.reason) } : {}) }));
     const revisao = dis.length ? { disagreements:dis } : {};
     return g.items.length === 1
       ? { id:c.id, ...base, ...quem(c), ...revisao }

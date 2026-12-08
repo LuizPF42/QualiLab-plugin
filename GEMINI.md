@@ -38,7 +38,8 @@ chamadas. Se o pesquisador não sabe o que pedir, aponte `/qualilab` a ele.
   `memo` de cada aplicação em `list_codings`.
 - **Concordo e Discordo**: a revisão entre codificadores. Concordar grava uma codificação da pessoa
   no trecho, com `source: "agreement"` (trabalho dela, mas não leitura independente). Discordar
-  registra que o código não se aplica ali, e vem em `disagreements` no trecho. `list_codings` com
+  registra que o código não se aplica ali, e vem em `disagreements` no trecho, com o `reason` (a
+  justificativa de quem discordou) quando houver; a de um Concordo é o `memo` da aplicação. `list_codings` com
   `review` traz só os trechos com um ou outro. Trecho sem nenhum dos dois não foi revisado: silêncio
   não é recusa.
 
