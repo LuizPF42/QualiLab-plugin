@@ -12,20 +12,26 @@ terceiros, nem para verificar atualização.
 
 ## O que ele lê
 
-Apenas arquivos `.qualilab` dentro da pasta que **você** indicar na instalação (por padrão,
-`QualiLab` na sua pasta de usuário). Não lê outros formatos, não percorre outras pastas e não
-aceita caminho vindo do modelo: as ferramentas só abrem projetos que já apareceram na listagem
-daquela pasta.
+Por padrão, o servidor procura arquivos `.qualilab` diretamente em **Documentos/QualiLab**
+na localização indicada pelo sistema, em `~/Documents/QualiLab`, `~/Documentos/QualiLab` e na pasta
+antiga `~/QualiLab`. Não percorre subpastas. Links simbólicos de arquivos ficam fora da lista. Uma pasta ou arquivo configurado explicitamente substitui toda
+a descoberta automática. O modelo não pode indicar novos caminhos.
+
+Ao listar, o assistente recebe os nomes dos arquivos e a pasta de origem, inclusive para
+projetos que proíbem IA. Na descoberta automática, a pasta aparece com um rótulo sem o nome
+do usuário. Uma pasta explícita aparece como “Pasta configurada”. A abertura
+respeita a restrição de IA também em backups do rascunho local. Confira se Documentos está
+sincronizada com serviços de armazenamento antes de salvar uma cópia.
 
 ## O que ele escreve
 
-**Nada.** As nove ferramentas são de leitura. O seu arquivo `.qualilab` não é alterado, e o pacote
+**Nada.** Todas as ferramentas são de leitura. O seu arquivo `.qualilab` não é alterado, e o pacote
 não cria arquivo, cache ou índice em disco. Cada projeto é lido para a memória quando você manda
 abrir, e some quando o programa fecha.
 
 ## Para onde o seu material vai
 
-Para o assistente que **você** escolheu — Claude ou ChatGPT — como parte da conversa, e só o que as
+Para o assistente que **você** escolheu — por exemplo, Claude, Codex ou Gemini — como parte da conversa, e só o que as
 ferramentas devolverem: os trechos que ele pedir, não o arquivo inteiro. Esse material fica sujeito
 à política de privacidade e aos termos do fornecedor que você já usa; o QualiLab não é parte dessa
 relação, não vê a sua chave e não intermedeia nada. **Não existe servidor do QualiLab no caminho.**
@@ -38,8 +44,13 @@ pacote.
 
 As faixas que você marcou como sensíveis no QualiLab chegam ao modelo mascaradas com `█`, aplicadas
 **dentro do servidor**, antes de qualquer busca, recorte ou contagem. A máscara preserva o
-comprimento do texto, então as posições continuam válidas. Os códigos de censura, os trechos que os
-aplicam e os memos que os definem ficam fora do que é servido — eles diriam onde estava o quê.
+comprimento do texto, então as posições continuam válidas. A árvore omite códigos de censura e
+as consultas omitem suas aplicações e definições. O retrato mostra contagens e omite os nomes dos códigos de censura.
+Notas e justificativas em trechos cobertos pela máscara são omitidas. Títulos, nomes de autores,
+categorias e outros campos livres da exportação completa ainda podem conter dados sensíveis.
+Leia a prévia da cópia reduzida antes de compartilhar. Ela conserva o texto visível, os IDs
+e os nomes dos códigos analíticos. As propostas de codificação voltam como JSON para revisão
+e só a interface pode gravá-las após o aceite de cada item.
 
 **Onde isso é uma fronteira real:** numa conversa em que o modelo não tem acesso ao seu disco. Ali
 o único caminho até o corpus é o servidor — que sempre mascara.
@@ -61,7 +72,7 @@ viaja.
 
 ## Código aberto
 
-Licença MIT, e o servidor tem três arquivos sem dependência nenhuma — dá para ler o que ele faz,
+Licença MIT, e o servidor usa apenas módulos nativos do Node.js e utilitários do sistema — dá para ler o que ele faz,
 aqui mesmo, em [`plugins/qualilab/server/`](plugins/qualilab/server/). Ele é gerado a partir de um
 repositório privado, onde o núcleo é extraído do próprio código do aplicativo QualiLab e cada
 mudança é verificada por um cliente MCP real.

@@ -1,5 +1,6 @@
 {
   "name": "qualilab",
+  "logo": "assets/icon.png",
   "description": "Leitura do corpus de um projeto QualiLab: documentos, codigos, trechos codificados e memos, com a censura do pesquisador preservada.",
   "author": {
     "name": "Luiz Pimenta Filho"
@@ -13,5 +14,5 @@
     "analise qualitativa",
     "corpus"
   ],
-  "version": "1.5.22"
+  "version": "1.6.0"
 }

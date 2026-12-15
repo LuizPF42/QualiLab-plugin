@@ -11,10 +11,15 @@ servidor que aplica a censura do pesquisador. Ler o arquivo por fora contorna es
 
 ## Ordem de entrada
 
-1. `list_projects` — o que existe na pasta servida. Com um projeto só, ele já abre sozinho.
-2. `open_project` — use um nome EXATO devolvido por `list_projects`.
+1. `list_projects` — mostre os projetos agrupados por pasta (`folder`) e repasse os avisos.
+   Se houver vários, pergunte qual abrir, inclusive quando os nomes forem iguais.
+2. `open_project` — use `file` e `folder_id` do mesmo item da lista. Se a abertura falhar, pare.
 3. `get_project` — obrigatório antes de qualquer análise: é aqui que aparecem os codificadores, as
    camadas, as categorias e quanto do corpus está sob censura.
+
+Ao listar projetos, abrir um projeto pela primeira vez na conversa ou relatar um erro de acesso,
+informe discretamente a versão do plugin (campo `server_version` devolvido pela ferramenta). Não
+repita a versão nas respostas seguintes de análise.
 
 ## Vocabulário, e ele tem significado técnico aqui
 
@@ -52,7 +57,23 @@ servidor que aplica a censura do pesquisador. Ler o arquivo por fora contorna es
 - **Você lê janelas, não documentos inteiros.** Se a conclusão vale só para o que leu, diga isso.
 - **Nada é escrito.** Nenhuma ferramenta altera o projeto; não sugira que algo foi modificado.
 
+## Análise e revisão
+
+- Use `get_status` para diagnóstico. Se o arquivo mudou, peça nova abertura antes de continuar.
+- Para expandir a busca, consulte `list_vocabulary` e escolha palavras e expressões ligadas
+  à pergunta. Confirme cada hipótese em `search_corpus` e leia o contexto. A lista é filtrada.
+- Compare grupos em `code_by_category` e confira cada `filter` com `list_codings`.
+  Separe documentos, trechos e aplicações. `code_cooccurrence` mede sobreposições.
+  `list_links` mostra relações declaradas por quem fez a pesquisa.
+- Use `audit_codebook`, `activity_summary` e `intercoder_summary` para preparar a revisão.
+  Silêncio não é concordância. Diferencie o gabarito do trabalho individual.
+- Verifique citações com `verify_quotes`, a `project_version` de `get_project` e os intervalos
+  UTF-16 das ferramentas. Só `verified` confirma igualdade. Não complete lacunas.
+- Só a pedido, envie até 100 sugestões a `propose_codings`. Informe as rejeições. Entregue o
+  objeto `bundle` como JSON para revisão em **exportar → Usar no meu assistente** no original.
+  Nunca grave o projeto. A pessoa decide o que aceitar.
+
 ## O retrato é do momento da exportação
 
 O projeto é lido quando é aberto. Se o pesquisador mudou algo no app depois disso, peça que exporte
-de novo (`exportar ▾ → salvar .qualilab`) e chame `open_project` outra vez — não há recarga a quente.
+de novo (`exportar ▾ → .qualilab`) e chame `open_project` outra vez — não há recarga a quente.

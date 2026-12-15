@@ -71,6 +71,7 @@ export function lerZip(buf, quer = () => true, { maxEntrada = MAX_ENTRADA, maxTo
     else throw new Error(`método de compressão ${metodo} em ${nome} (só STORE e DEFLATE)`);
     gasto += cheio.length;
     if (gasto > maxTotal || cheio.length > maxEntrada) throw new Error(`${nome} expande além do limite de leitura: arquivo recusado`);
+    if (out.has(nome)) throw new Error(`entrada duplicada no zip: ${nome}`);
     out.set(nome, cheio);
   }
   return out;

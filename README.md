@@ -1,8 +1,53 @@
 # QualiLab — leitura do corpus, dentro do seu assistente
 
+[English](README.en.md) · [Español](README.es.md)
+
 Aponta o **Claude**, o **ChatGPT**, o **Gemini** ou o **Google Antigravity** que você já usa para o corpus de um projeto
 [QualiLab](https://github.com/LuizPF42/QualiLab): documentos, códigos, trechos codificados e
 memos. O assistente passa a **pedir** o material em vez de recebê-lo colado numa caixa de texto.
+
+## Comece com um exemplo
+
+1. Crie **QualiLab** dentro de **Documentos**. Salve ali o [projeto fictício Biblioteca.qualilab](Biblioteca.qualilab)
+   pelo botão de baixar o arquivo original. [Download direto no repositório público](https://raw.githubusercontent.com/LuizPF42/QualiLab-plugin/main/Biblioteca.qualilab).
+2. **No Claude Desktop sem Node.js**, baixe [qualilab.mcpb](https://github.com/LuizPF42/QualiLab-plugin/releases/latest/download/qualilab.mcpb),
+   abra o arquivo e deixe a pasta em branco. **Com Node.js 18 ou posterior**, use o
+   [marketplace do Claude](#aplicativo-do-claude-recomendado-pelo-marketplace) para gerenciar atualizações.
+   Há instruções para [Codex](#chatgpt-app--codex), [Claude Code](#claude-code-no-terminal),
+   [Gemini](#gemini-cli) e [Antigravity](#google-antigravity-ide--cli--20).
+3. Abra uma conversa nova e peça **“Liste os projetos do QualiLab por pasta. Abra Biblioteca.qualilab
+   e conte os documentos, códigos e trechos distintos.”** Espere **Biblioteca de bairro, 2 documentos,
+   1 código e 2 trechos**. Se houver nomes repetidos, confirme a pasta.
+
+Para usar seus dados, abra **exportar ▾ → Usar no meu assistente** no QualiLab 1.4.115 ou posterior.
+Confira a prévia e salve a cópia na mesma pasta. Ela mantém texto mascarado, IDs, códigos analíticos
+e marcações. Títulos e autores são substituídos. PDFs, categorias, revisões, memos, conexões e histórico
+ficam de fora. **A cópia ainda pode identificar pessoas.** Guarde o original separadamente.
+Para comparar categorias ou analisar memos, use a exportação completa apenas se puder compartilhar
+esses dados. O arquivo completo contém o texto original.
+
+> **Já usava o plugin?** A pasta anterior `~/QualiLab` continua disponível. Não precisa mover
+> ou duplicar nada. [Veja como escolher uma única pasta](#onde-o-plugin-procura).
+
+## Onde o plugin procura
+
+O servidor consulta a pasta **QualiLab** dentro de Documentos indicada pelo sistema, inclusive
+quando Documentos foi redirecionada. Também verifica `~/Documents/QualiLab`, `~/Documentos/QualiLab`
+e `~/QualiLab` (`~` é a pasta pessoal). Uma pasta encontrada por dois caminhos aparece uma vez.
+A busca se limita aos arquivos `.qualilab` diretamente nesses locais, sem percorrer subpastas.
+
+- **Nomes iguais em pastas diferentes** aparecem separados. Diga ao assistente qual pasta usar.
+  Só um projeto fica aberto por vez.
+- **Para restringir o acesso**, escolha uma pasta em *Pasta dos projetos* na extensão do Claude.
+  Se a instalação antiga guardou uma pasta, limpe esse campo para ativar a descoberta automática.
+  Em configurações manuais, passe a pasta ao servidor ou defina `QUALILAB_FILE` no ambiente do
+  cliente. Uma escolha explícita substitui a busca, mesmo se o caminho não existir.
+- **Pasta nova ou lista vazia?** Confira a extensão do arquivo e peça para listar de novo.
+  Criar a pasta ou adicionar um projeto dispensa reiniciar o assistente. Se houver aviso de
+  permissão no Mac, verifique *Ajustes do Sistema → Privacidade e Segurança → Arquivos e Pastas*.
+
+Confira se Documentos sincroniza com OneDrive, iCloud ou outro serviço antes de salvar dados
+sensíveis. O plugin lê localmente, mas o assistente pode enviar os resultados ao provedor.
 
 ## Antes de instalar, o que isto faz e o que não faz
 
@@ -25,13 +70,11 @@ fornecedor. O aviso é justo, e a resposta é esta:
   tranca. Detalhes em [PRIVACY.md](PRIVACY.md).
 - **Projeto que declara não usar IA não abre aqui.** Desde a 1.4.32, o QualiLab deixa desligar os
   recursos de IA de um projeto (Projeto → Recursos de IA), e essa decisão viaja dentro do
-  `.qualilab`. Este pacote a respeita: com **um arquivo só**, ele sobe e toda ferramenta responde
+  `.qualilab`. Este pacote a respeita: com **um arquivo só**, ele sobe e toda consulta ao corpus responde
   explicando o motivo; com **uma pasta**, a lista continua completa e quem recusa é a abertura —
   os outros projetos seguem abrindo. Existe porque este servidor entrega corpus ao modelo a cada
   turno, que é exatamente o que aquela chave desliga no aplicativo. Como a censura, **não é uma
   tranca**: quem reativar a IA no próprio QualiLab e exportar de novo, passa.
-- **Só lê os arquivos que você separou.** O acesso é à pasta que você indicar (por padrão
-  `QualiLab`, na sua pasta de usuário), e só a arquivos `.qualilab` dentro dela.
 
 ## Requisito, e ele não vale para todos
 
@@ -66,26 +109,21 @@ sua conta).
 > Explorer, que é quem abre tudo. Depois de reiniciar, confira num terminal novo que `node -v`
 > responde.
 
-**Não quer reiniciar, ou não quer instalar o Node?** O pacote traz um lançador de resgate para
-Windows que procura o Node onde ele costuma estar, em vez de depender do PATH — e que aproveita o
-runtime que o **app do ChatGPT** instala sozinho, se você o tiver. Na pasta do plugin instalado,
-troque em `mcp-claude.json` (Claude) ou `mcp-codex.json` (Codex):
+<details>
+<summary>Opção avançada no Windows se o aplicativo não encontrar o Node</summary>
 
-```json
-"command": "cmd.exe",
-"args": ["/d", "/s", "/c", "${CLAUDE_PLUGIN_ROOT}\\server\\run-windows.cmd"]
-```
+Abra a pasta do plugin em um terminal e rode `server\run-windows.cmd --doctor`.
+Se o comando funcionar, confira se o Node está no PATH do aplicativo. Prefira configurar
+o caminho absoluto do executável nas configurações locais do cliente. Atualizações do
+plugin podem substituir alterações feitas dentro do cache.
 
-No Codex, use `".\\server\\run-windows.cmd"` (ele não interpola a variável). Depois reinicie o
-cliente. O arquivo é um `.cmd` de vinte linhas: dá para ler antes de confiar.
+</details>
 
 ## Instalar
 
-> **A pasta vem antes da primeira pergunta.** Crie uma pasta chamada `QualiLab` na sua pasta de
-> usuário (`~/QualiLab`, ou `C:\Users\<você>\QualiLab`) e deixe um arquivo `.qualilab` dentro
-> dela: é de lá que o assistente lê, em todos os caminhos abaixo. Instalar antes de ter a pasta
-> funciona — a extensão diz na conversa o que está faltando, em vez de falhar sem explicação.
-> Como exportar o arquivo do QualiLab está em [Usar](#usar).
+Prepare [Documentos/QualiLab](#onde-o-plugin-procura) e siga apenas a seção do seu cliente.
+
+[Claude com marketplace](#aplicativo-do-claude-recomendado-pelo-marketplace) · [Claude sem Node](#aplicativo-do-claude-sem-node-extensão-mcpb) · [Claude Code](#claude-code-no-terminal) · [ChatGPT/Codex](#chatgpt-app--codex) · [Gemini CLI](#gemini-cli) · [Gemini Code Assist](#gemini-code-assist-vs-code--jetbrains) · [Antigravity](#google-antigravity-ide--cli--20)
 
 ### Aplicativo do Claude (recomendado: pelo marketplace)
 
@@ -105,7 +143,7 @@ e peça para listar os projetos do QualiLab.
 
 ### Aplicativo do Claude sem Node (extensão `.mcpb`)
 
-Baixe o `qualilab.mcpb` da [última Release](../../releases/latest) e, com o app do Claude aberto,
+Baixe o `qualilab.mcpb` da [última Release](https://github.com/LuizPF42/QualiLab-plugin/releases/latest) e, com o app do Claude aberto,
 **dê duplo clique no arquivo**: o app abre a tela de instalação da extensão. Nenhum runtime precisa
 ser instalado. Se você já instalou pelo marketplace, não instale a extensão também.
 
@@ -116,7 +154,7 @@ ser instalado. Se você já instalou pelo marketplace, não instale a extensão 
 
 > **A extensão não se atualiza sozinha.** Um `.mcpb` instalado deste jeito é uma cópia local: nada
 > nele aponta de volta para este repositório, então versão nova não chega. Para atualizar, baixe o
-> `.mcpb` da [última Release](../../releases/latest) e instale por cima — vale a pena conferir de
+> `.mcpb` da [última Release](https://github.com/LuizPF42/QualiLab-plugin/releases/latest) e instale por cima — vale a pena conferir de
 > vez em quando. (Pelo marketplace, no app do Claude, no Claude Code e no Codex, a versão nova
 > chega sozinha.)
 
@@ -132,6 +170,8 @@ Exige `node` no PATH (veja a tabela acima). O marketplace é o mesmo do app do C
 Depois, `/reload-plugins` (ou reinicie a sessão).
 
 ### ChatGPT (app) / Codex
+
+Este caminho requer um cliente local com suporte a plugins MCP. Uma conversa comum na web não acessa a pasta do computador.
 
 Em **Configurações → Modo desenvolvedor → Plugins → Adicionar marketplace de plugins**:
 
@@ -164,9 +204,10 @@ runtime que este servidor precisa já veio com ele — a seção do PATH acima n
 Além das ferramentas, a extensão traz o vocabulário (o `GEMINI.md`, que é a mesma coisa que a
 *skill* entregue ao Claude Code e ao Codex) e os pontos de partida como comandos de barra:
 `/qualilab` — para quem abre a conversa sem saber o que pedir —, `/explorar_projeto`,
-`/mapear_codebook` e `/evidencias_de_codigo`.
+`/mapear_codebook`, `/evidencias_de_codigo`, `/buscar_casos_negativos`,
+`/revisar_discordancias`, `/auditar_codebook` e `/comparar_grupos`.
 
-Para servir uma pasta que não seja `~/QualiLab`, edite o `gemini-extension.json` da extensão
+Para restringir a leitura a uma pasta específica, edite o `gemini-extension.json` da extensão
 instalada (a pasta que o instalador criou dentro de `~/.gemini/extensions/`) e acrescente o
 caminho aos `args`:
 
@@ -232,11 +273,10 @@ mesmo modelo, e o corpus continua onde está.
 
 ## Usar
 
-1. No QualiLab, com o projeto aberto: **exportar ▾ → salvar `.qualilab`**.
-2. Deixe o arquivo na pasta **`QualiLab`** da sua pasta de usuário (`~/QualiLab`, ou
-   `C:\Users\<você>\QualiLab`). Crie a pasta se não existir.
-3. Na conversa, peça para listar os projetos e abrir o que interessa. Com um projeto só na pasta,
-   ele abre sozinho.
+1. No QualiLab, escolha **exportar ▾ → .qualilab (projeto completo, nativo)**.
+2. Salve em **Documentos → QualiLab** ou na pasta que configurou.
+3. Peça para listar os projetos por pasta e abrir o desejado. Se houver um único projeto
+   acessível e a listagem estiver completa, ele abre sozinho.
 
 Cada projeto é lido **uma vez, quando é aberto**: o que o assistente enxerga é o retrato do
 momento em que você exportou. Mudou o projeto no app? Exporte de novo e peça para abrir outra vez
@@ -246,29 +286,39 @@ Se o assistente responder que **o projeto declara não usar IA**, não é defeit
 os recursos de IA desligados no QualiLab, e o pacote respeita isso (veja a lista acima). Para
 mudar, reative em **Projeto → Recursos de IA** no aplicativo e exporte o `.qualilab` de novo.
 
-### O que o assistente ganha
+### Perguntas que você pode fazer
 
-`list_projects` · `open_project` · `get_project` · `list_documents` · `get_document_content` ·
-`search_corpus` · `list_codes` · `list_codings` · `list_memos`
+| Pedido | Ferramentas e cuidados |
+|---|---|
+| “Que palavras as pessoas usam para falar de acesso?” | `list_vocabulary` extrai palavras e expressões do texto mascarado. O assistente escolhe candidatas e confere ocorrências com `search_corpus`. Não há download de modelo nem vetores no arquivo. |
+| “Compare o tema por região.” | `code_by_category` separa documentos elegíveis, documentos atingidos, trechos e aplicações. Grupos de múltipla escolha podem se sobrepor. |
+| “Quais temas se cruzam?” | `code_cooccurrence` conta sobreposições de marcações. `list_links` mostra relações registradas pela equipe. |
+| “O que precisamos revisar na reunião?” | `intercoder_summary`, `audit_codebook` e `activity_summary` organizam pendências, definições e atividades. A falta de revisão não indica acordo. |
+| “Confira as citações contra o texto.” | `verify_quotes` confere versão, posição e texto literal. Uma citação pode estar mascarada, divergente ou sem âncora válida. |
+| “Proponha codificações e me entregue o JSON de bundle.” | `propose_codings` prepara até 100 itens por vez. No original, abra **exportar → Usar no meu assistente → Revisar propostas de codificação**. Cole ou carregue o JSON. Confira cada justificativa antes de aceitar. |
 
-São as mesmas ferramentas da tela **MCP/RAG** do QualiLab — literalmente o mesmo código, extraído
-do app. O que muda é quem paga a conversa: na tela do app, você traz a sua chave de API; aqui,
-quem fala com o modelo é a assinatura que você já tem.
+A navegação usa `list_projects`, `open_project`, `get_project`, `list_documents`,
+`get_document_content`, `list_codes`, `list_codings` e `list_memos`. Confira a camada e
+o documento de cada evidência. Os oito prompts incluem a introdução, exploração do projeto,
+mapa de códigos, evidências, casos negativos, revisão de discordâncias, auditoria e comparação de grupos.
 
-Junto delas vai o **vocabulário**: o pacote ensina ao assistente que código com filhos é família e
-não recebe trechos direto (por isso as contagens vêm em dois números), que camada individual não é
-a final, e que faixa de `█` é censura deliberada — não lacuna do corpus, e não algo a inferir. No
-plugin do Claude Code e do Codex isso é uma *skill*; na extensão do Gemini CLI é o `GEMINI.md`;
-na extensão do Claude Desktop, viaja junto do servidor.
+### Verificar a instalação
 
-E se você abrir a conversa sem saber o que pedir, há três pontos de partida prontos: **explorar
-projeto**, **mapear o esquema de códigos** e **reunir evidências de um código** — cada um já na
-ordem certa de chamadas. Eles aparecem na interface do app do Claude, e como comandos de barra
-no Gemini CLI.
+Peça **“Use get_status e mostre a versão e quantos arquivos estão acessíveis.”**
+Se a ferramenta não aparecer, reinicie o cliente e confira a instalação. Em uma cópia local
+deste repositório, com Node.js instalado, rode a partir da raiz
 
-Elas devolvem **janelas** do corpus, não o corpus inteiro: o assistente lê trechos, e boas
-respostas dependem de ele dizer de onde tirou o que afirma. As descrições das ferramentas pedem
-isso a ele; vale conferir mesmo assim.
+```sh
+node plugins/qualilab/server/main.mjs --doctor
+```
+
+No Windows, se o terminal não encontrar Node, experimente
+`plugins\qualilab\server\run-windows.cmd --doctor`. O diagnóstico mostra versões, modo,
+pastas acessíveis por identificador e contagem de arquivos legíveis. Ele não verifica o conteúdo.
+Se o arquivo mudar durante a conversa, peça nova abertura. Em modo de arquivo único, reinicie
+o servidor. Para limitar a saída por processo, configure `QUALILAB_MAX_CHARS` com um inteiro
+positivo no ambiente do cliente. Ao atingir o limite a ferramenta informa o saldo e recusa
+a resposta inteira. Por padrão esse limite fica desligado.
 
 ## Licença e origem
 

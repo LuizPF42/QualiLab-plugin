@@ -18,7 +18,7 @@
   "interface": {
     "displayName": "QualiLab",
     "shortDescription": "Le o corpus de um projeto QualiLab (so leitura)",
-    "longDescription": "Da ao modelo as mesmas ferramentas de leitura da tela MCP/RAG do QualiLab, sobre os arquivos .qualilab que voce deixar na pasta QualiLab da sua pasta de usuario. Nenhuma ferramenta escreve: o arquivo do projeto nao e alterado. Faixas censuradas pelo pesquisador chegam mascaradas.",
+    "longDescription": "Da ao modelo as mesmas ferramentas de leitura da tela MCP/RAG do QualiLab, sobre os arquivos .qualilab que voce deixar em Documentos/QualiLab ou na pasta anterior ~/QualiLab. Nenhuma ferramenta escreve: o arquivo do projeto nao e alterado. Faixas censuradas pelo pesquisador chegam mascaradas.",
     "developerName": "Luiz Pimenta Filho",
     "category": "Productivity",
     "capabilities": [
@@ -32,5 +32,5 @@
     ],
     "screenshots": []
   },
-  "version": "1.5.22"
+  "version": "1.6.0"
 }

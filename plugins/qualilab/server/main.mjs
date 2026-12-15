@@ -17,9 +17,10 @@
 // SEM DEPENDÊNCIAS de propósito (nem o SDK oficial): o protocolo aqui é 4 métodos sobre
 // JSON-RPC/stdio (initialize, tools/list, tools/call, ping), e o test_client.py — que usa o SDK
 // oficial de CLIENTE — é quem prova a conformidade. Dependência zero significa que o .mcpb é só
-// os nossos 3 arquivos + manifest, e que a máquina de desenvolvimento não precisa de npm.
+// os nossos módulos + manifest, e que a máquina de desenvolvimento não precisa de npm.
 //
 // Uso direto (sem .mcpb):
+//     node main.mjs                                   (descoberta automática)
 //     node main.mjs CAMINHO.qualilab
 //     node main.mjs PASTA                             (modo pasta; ver abaixo)
 //     claude mcp add qualilab -- node "<caminho>/main.mjs" "<caminho>/projeto.qualilab"
@@ -29,15 +30,16 @@
 // NÃO ESTÁ PUBLICADO, e por isso nenhum README menciona npx: prometer instalação que não existe é
 // pior do que não oferecê-la. Se um dia publicar, o build já confere a versão do package.json.
 //
-// SÓ LEITURA: nenhum tool escreve; o arquivo é lido uma vez, no boot, sem recarga a quente.
+// SÓ LEITURA: nenhum tool escreve; o arquivo é lido ao abrir, sem recarga a quente.
 
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { accessSync, constants, readFileSync, statSync, lstatSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { lerZip } from "./zip.mjs";
 import { QL_PREAMBLE, QL_TOOLS, makeQlToolRunner, unpackPdfIndex, qlArgsError } from "./ql-core.gen.mjs";
+import { catalogo, pastasPadrao } from "./pastas.mjs";
 
-const VERSAO = "1.5.22";
+const VERSAO = "1.6.0";
 
 /* ------------------------------------------------------------------------------------------
  * As TRÊS diferenças deliberadas em relação à porta A — e só elas (documentadas no README):
@@ -52,35 +54,28 @@ const VERSAO = "1.5.22";
  * ------------------------------------------------------------------------------------------ */
 const NOTA_PORTA_B =
   " NESTE SERVIDOR a ferramenta suggest_terms nao existe (o indice semantico e um cache do" +
-  " navegador do pesquisador e nao viaja no arquivo do projeto): ignore a mencao a ela e escolha" +
-  " os termos a partir do que voce ja leu com list_codes, list_memos e get_document_content.";
+  " navegador). Use list_vocabulary no texto mascarado e confirme os termos com search_corpus.";
 const HINT_QUERY_VAZIA_B =
-  "passe o termo a procurar; se não sabe que termos o corpus usa, leia list_codes e um documento antes";
+  "passe o termo a procurar; se não sabe que termos o corpus usa, use list_vocabulary e list_codes antes";
 
-/* MODO PASTA — diferenças 4 e 5, e as únicas que ACRESCENTAM ferramenta.
- * Quando o argumento é um DIRETÓRIO, o servidor deixa de ser "um arquivo lido no boot" e passa a
- * servir os .qualilab daquela pasta, com list_projects/open_project. É o que permite empacotar o
- * plugin uma vez e o pesquisador só largar arquivos numa pasta — não há seletor de arquivo neste
- * cliente, e o modelo não alcança a configuração para editá-la.
- * Continuam FORA do núcleo extraído: na porta A já existe um projeto aberto, e lá "listar projetos"
- * não quer dizer nada. Caminho de ARQUIVO segue funcionando igual, e é o que o .mcpb usa. */
+// Ferramentas de sessão exclusivas do servidor. A descoberta automática e a pasta
+// explícita usam o mesmo contrato. O modelo só pode escolher um par do catálogo.
 const NOTA_PASTA =
-  "\n\nNESTE SERVIDOR o material vem de uma PASTA que pode conter vários projetos. Antes de qualquer" +
-  " outra coisa chame list_projects e depois open_project; só então get_project. Trocar de projeto no" +
-  " meio da conversa é permitido (chame open_project de novo), mas avise o pesquisador que trocou, e" +
-  " não misture numa mesma afirmação material de projetos diferentes.";
+  "\n\nNESTE SERVIDOR pode haver vários projetos. Primeiro chame list_projects. Mostre os projetos" +
+  " por pasta (folder) e, se houver mais de um, pergunte qual abrir. Use file e folder_id do item" +
+  " em open_project e só então get_project. Avise ao trocar de projeto. Nunca misture as fontes.";
 const TOOLS_PASTA = [
   { name: "list_projects",
-    description: "Os projetos QualiLab disponíveis na pasta servida por este servidor. Chame antes de" +
-      " get_project: enquanto nenhum projeto estiver aberto, as demais ferramentas recusam. O campo" +
-      " open diz qual está aberto agora, ou nulo se nenhum.",
+    description: "Lista os projetos disponíveis por pasta. Cada item traz file, folder, folder_id e open." +
+      " Chame antes de abrir. Se houver avisos em notes, informe o pesquisador.",
     parameters: { type: "object", properties: {} } },
   { name: "open_project",
-    description: "Abre um dos projetos devolvidos por list_projects e o torna o corpus desta conversa," +
-      " substituindo o anterior. Devolve o mesmo retrato de get_project. Use o nome de arquivo exato" +
-      " que list_projects devolveu.",
-    parameters: { type: "object", required: ["file"],
-      properties: { file: { type: "string", description: "nome do arquivo como devolvido por list_projects" } } } },
+    description: "Abre um projeto da lista e devolve o retrato de get_project. Use file e folder_id" +
+      " do mesmo item. Se houver nomes repetidos, pergunte ao pesquisador qual pasta usar.",
+    parameters: { type: "object", required: ["file"], properties: {
+      file: { type: "string", description: "nome exato devolvido por list_projects" },
+      folder_id: { type: "string", description: "identificador de list_projects, obrigatório para nomes repetidos" },
+    } } },
 ];
 
 // ---------------------------------------------------------------------------------------------
@@ -108,15 +103,23 @@ function carregaQualilab(caminho) {
     if (texto.charCodeAt(0) === 0xfeff) texto = texto.slice(1);
     db = JSON.parse(texto);
   }
-  for (const chave of ["documents", "categories", "doc_values", "codes", "codings", "memos"])
-    if (!Array.isArray(db[chave])) db[chave] = [];
+  if (!Array.isArray(db?.documents)) throw new Error("estrutura de projeto inválida");
+  for (const chave of ["categories", "doc_values", "codes", "codings", "memos",
+    "links", "link_relations", "disagreements", "activity"]) {
+    if (db[chave] === undefined && chave !== "activity") db[chave] = [];
+    if (db[chave] !== undefined && !Array.isArray(db[chave])) throw new Error("lista inválida");
+  }
+  if (db.documents.some(d => !d || typeof d.id !== "string" || typeof d.content !== "string"))
+    throw new Error("documento inválido");
   return { db, pdfIdx };
 }
 
 function montaContexto(db, pdfIdx) {
   const meta = db._meta || {};
   const autores = [];
+  const privados = new Set(db.codes.filter(c => c.is_redaction).map(c => c.id));
   for (const c of db.codings) {
+    if (privados.has(c.code_id)) continue;
     const n = c.author_name;
     if (n && !autores.includes(n)) autores.push(n);
   }
@@ -125,12 +128,13 @@ function montaContexto(db, pdfIdx) {
     project: { id: meta.id || "file-project", name: meta.name },
     projectMode: meta.mode || "individual",
     docs: db.documents, codes: db.codes, cats: db.categories,
+    links: db.links || [], linkRelations: db.link_relations || [], activity: db.activity,
     allCodings: db.codings, allValues: db.doc_values, memos: db.memos,
     // Discordo (1.5.21). A file without the key predates it (app 1.4.62), so it has none: an empty
     // list, not "could not be read" (that null is the screen's case, a read that failed).
     disagreements: Array.isArray(db.disagreements) ? db.disagreements : [],
     coders: autores.map(n => ({ name: n })),   // diferença 3: autores dos trechos
-    pdfIdx,
+    analysisCopy: meta.analysis_copy === true, pdfIdx,
   };
 }
 
@@ -141,51 +145,42 @@ function montaContexto(db, pdfIdx) {
 // opcional não preenchido, ou instalação feita à mão): tratar como ausente e cair no padrão, em
 // vez de procurar uma pasta chamada "${user_config.pasta}" e morrer no boot
 const naoVazio = a => a && !a.startsWith("-") && !a.includes("${");
-const alvo = process.argv.slice(2).find(naoVazio) || (naoVazio(process.env.QUALILAB_FILE) && process.env.QUALILAB_FILE)
-  || join(process.env.USERPROFILE || process.env.HOME || ".", "QualiLab");
+const alvo = process.argv.slice(2).find(naoVazio) || (naoVazio(process.env.QUALILAB_FILE) && process.env.QUALILAB_FILE);
 
-/* ALVO AUSENTE NÃO DERRUBA O SERVIDOR — a mesma decisão do projeto que declara não usar IA
-   (logo abaixo), e aqui ela vale por DOIS motivos, o segundo visível só no macOS:
-   1. com exit(1) o cliente mostra "Server disconnected" e mais nada: quem instalou não fica
-      sabendo QUAL caminho faltou, nem que o que faltou foi uma pasta. Subindo e recusando em toda
-      chamada, a explicação chega ao modelo e, por ele, a quem está lendo a tela;
-   2. stderr para PIPE é ASSÍNCRONO no macOS (síncrono no Windows e no Linux), então
-      `console.error(...)` colado num `process.exit(1)` DESCARTA a mensagem — nem no log do cliente
-      sobra o motivo, e o que se vê é o `initialize` sem resposta seguido de "Server transport
-      closed". Foi assim que duas instalações em MacBook morreram caladas, enquanto no Windows a
-      mesma falha imprimia a explicação. NÃO volte a emparelhar console.error com process.exit.
-   Rodando à mão num terminal (stdin é TTY) continua saindo com 1: ali a escrita é síncrona, a
-   mensagem chega, e quem chamou de um script quer o código de saída. */
-let pasta = null, arquivoUnico = null;
-let recusaBoot = null;   // {error,hint}: toda chamada devolve isto, em vez de o servidor morrer
-try {
-  if (statSync(alvo).isDirectory()) pasta = resolve(alvo); else arquivoUnico = resolve(alvo);
-} catch {
-  recusaBoot = {
-    error: "não achei " + alvo,
-    hint: (/\.qualilab$/i.test(alvo)
-      ? "este é o arquivo que o servidor deveria ler, e ele não existe nesta máquina."
-      : "esta é a pasta onde o servidor procura os projetos, e ela não existe nesta máquina.") +
-      " Repasse isto ao pesquisador, com o caminho acima: no Claude Desktop, em Configurações →" +
-      " Extensões → QualiLab, o campo \"Pasta dos projetos\" precisa apontar uma pasta que exista" +
-      " e que tenha dentro pelo menos um arquivo .qualilab (no QualiLab: exportar ▾ → salvar" +
-      " .qualilab). Depois de corrigir é preciso reiniciar o Claude Desktop: a configuração de um" +
-      " servidor MCP só é lida na inicialização. Nenhuma ferramenta responde sobre o corpus até lá.",
-  };
-  console.error("qualilab-mcp: não achei " + alvo + "\n" +
-    "  uso: node main.mjs CAMINHO.qualilab   (um projeto)\n" +
-    "       node main.mjs CAMINHO_DA_PASTA   (vários; padrão ~/QualiLab)");
-  if (process.stdin.isTTY) process.exit(1);
+// Um destino explícito é exclusivo, mesmo ausente. Nunca procurar outras pastas nesse caso.
+// Com stdin em pipe, subir e explicar a falha via MCP (exit imediato perde stderr no macOS).
+function destinos(caminho) {
+  if (!caminho) return pastasPadrao();
+  const dir = resolve(caminho);
+  try {
+    if (!statSync(dir).isDirectory()) return null;
+  } catch {
+    if (/\.qualilab$/i.test(dir)) return null;
+  }
+  return [{ dir, id: "custom", label: "Pasta configurada" }];
 }
-
-// os nomes vêm SEMPRE desta lista, e open_project só aceita o que está nela: o modelo escolhe o
-// arquivo, então aceitar caminho arbitrário deixaria ele ler qualquer coisa do disco
-function listaArquivos() {
-  if (!pasta) return [];
-  try { return readdirSync(pasta).filter(n => n.toLowerCase().endsWith(".qualilab")).sort(); }
-  catch { return []; }
+const pastas = destinos(alvo);
+const budget = Number(process.env.QUALILAB_MAX_CHARS);
+let consumed = 0;
+const doctor = process.argv.includes("--doctor");
+function status() {
+  const c = pastas && catalogo(pastas);
+  function readable(path) {
+    try { accessSync(path, constants.R_OK); return statSync(path).isFile(); }
+    catch { return false; }
+  }
+  const count = c ? c.itens.filter(i => readable(join(i.pasta.dir, i.file))).length : Number(readable(resolve(alvo)));
+  const ok = count > 0;
+  return { version: VERSAO, node: process.version, ok,
+    mode: pastas ? (alvo ? "folder" : "auto") : "file",
+    accessible_folders: c?.lidas.map(p => p.id), files: count,
+    warnings: c ? c.notes.length + c.itens.length - count : 0, ...(!ok ? { hint: "Confira a pasta, a extensão .qualilab e a permissão de leitura." } : {}) };
 }
-
+if (doctor) {
+  const report = status();
+  console.log(JSON.stringify(report));
+  process.exitCode = report.ok ? 0 : 1;
+}
 /* S7 — PROJETO QUE DECLARA NÃO USAR IA NÃO ABRE AQUI.
    Este servidor lê o .qualilab e despeja corpus a cada turno do laço, que é literalmente o eixo do
    interruptor `restrict_ai` acontecendo FORA do aplicativo. Fechar as telas de IA no app e deixar
@@ -195,71 +190,107 @@ function listaArquivos() {
    NÃO é fronteira técnica, e nada aqui finge que seja: quem editar o JSON da configuração, ou
    tirar a declaração no próprio QualiLab e exportar de novo, passa. O que isto faz é o mesmo que o
    app faz — limitar a VAZÃO, que é o que importa quando o dano é proporcional à quantidade. */
-const declaraSemIa = db => ((db && db._meta) || {}).restrict_ai === "all";
+// O backup automático do rascunho local guarda a mesma decisão na raiz.
+const declaraSemIa = db => db._meta?.restrict_ai === "all" || db.restrict_ai === "all";
 const RECUSA_HINT = "o pesquisador desativou os recursos de IA neste projeto, e o arquivo carrega essa" +
   " decisão. Não contorne: diga isso a ele. Se a decisão mudou, ele reativa em Projeto → Recursos de IA," +
-  " dentro do QualiLab, e exporta o .qualilab de novo. Nesta pasta pode haver outros projetos —" +
-  " list_projects mostra quais.";
+  " dentro do QualiLab, e exporta o .qualilab de novo.";
 const recusaSemIa = nomeArq => ({ error: `o projeto ${nomeArq} declara não usar IA`, hint: RECUSA_HINT });
 
-let ctx = null, corredor = null, aberto = null;
-let bloqueado = null;   // nome do arquivo recusado (modo arquivo único): toda chamada devolve a recusa
-function abreProjeto(caminhoArq) {
-  const { db, pdfIdx } = carregaQualilab(caminhoArq);
-  if (declaraSemIa(db)) { const e = new Error("projeto declara não usar IA"); e.semIa = true; throw e; }
-  ctx = montaContexto(db, pdfIdx);
-  corredor = makeQlToolRunner(ctx);
-  aberto = caminhoArq;
-  return ctx;
+let sessao = null;
+let recusaBoot = null; // Fixa apenas no modo arquivo único.
+let escolhaExplicita = false;
+
+function assinatura(path, pasta) {
+  try {
+    const s = (pasta ? lstatSync : statSync)(path, { bigint: true });
+    return s.isFile() ? [s.dev, s.ino, s.size, s.ctimeNs, s.mtimeNs].join(":") : null;
+  } catch { return null; }
 }
-function resumoDoAberto() {
-  const red = ctx.codes.filter(c => c.is_redaction).length;
-  return `${ctx.docs.length} documentos, ${ctx.codes.length} códigos, ` +
-    `${ctx.allCodings.length} trechos, ${red} de censura — ${basename(aberto)}`;
+const desatualizado = () => ({ error: "Arquivo alterado ou indisponível. Leitura suspensa.",
+  hint: pastas ? "Use list_projects e open_project de novo." : "Reinicie o servidor para abrir a versão atual." });
+
+function abreProjeto({ file, pasta }) {
+  try {
+    const path = pasta ? join(pasta.dir, file) : resolve(alvo);
+    const stamp = assinatura(path, pasta);
+    if (!stamp) throw new Error("arquivo indisponível");
+    const { db, pdfIdx } = carregaQualilab(path);
+    const vigente = () => assinatura(path, pasta) === stamp;
+    if (!vigente()) return desatualizado();
+    if (declaraSemIa(db)) return recusaSemIa(file);
+    const corredor = makeQlToolRunner(montaContexto(db, pdfIdx));
+    sessao = { file, pasta, corredor, vigente };
+    return null;
+  } catch (e) {
+    // JSON.parse pode incluir texto cru do corpus na mensagem de erro.
+    return {
+      error: "não consegui abrir " + file,
+      hint: e.code === "EACCES" || e.code === "EPERM"
+        ? "Confira a permissão de leitura do aplicativo."
+        : "Confira se o arquivo existe e está íntegro. No QualiLab, use exportar ▾ → .qualilab" +
+          (pastas ? " e repita open_project." : " e reinicie o aplicativo."),
+    };
+  }
 }
 
-if (recusaBoot) {
-  // nada a fazer: o motivo já foi ao stderr, e o servidor segue de pé só para poder explicá-lo
-  // em toda chamada (ver o comentário acima)
-} else if (arquivoUnico) {
-  try { abreProjeto(arquivoUnico); } catch (e) {
-    /* projeto declarado NÃO derruba o servidor, de propósito: com exit(1) o cliente mostra só
-       "o servidor falhou" e ninguém fica sabendo POR QUE. Ele sobe e responde a recusa em toda
-       chamada, que é a única forma de a explicação chegar ao modelo — e por ele, ao pesquisador. */
-    if (e && e.semIa) { bloqueado = basename(arquivoUnico); console.error("qualilab-mcp: " + arquivoUnico + " declara não usar IA — nenhuma ferramenta vai responder sobre ele"); }
-    else {
-      // arquivo ILEGÍVEL pela mesma razão do alvo ausente: subir e explicar, nunca exit(1)
-      recusaBoot = {
-        error: "não consegui abrir " + basename(arquivoUnico) + ": " + (e && e.message || e),
-        hint: "o arquivo existe, mas não foi lido como um projeto QualiLab — pode estar corrompido," +
-          " truncado, ou não ser um .qualilab. Repasse isto ao pesquisador: exporte o projeto de" +
-          " novo no QualiLab (exportar ▾ → salvar .qualilab), ponha o arquivo no lugar e reinicie" +
-          " o Claude Desktop, que é quando a configuração do servidor é lida.",
-      };
-      console.error("qualilab-mcp: não consegui abrir " + arquivoUnico + " — " + (e && e.message || e));
-      if (process.stdin.isTTY) process.exit(1);
-    }
+function abreUnico(c) {
+  if (!sessao && !escolhaExplicita && c.itens.length === 1 && !c.notes.length)
+    return abreProjeto(c.itens[0]);
+  return null;
+}
+
+function listaProjetos(c) {
+  const items = c.itens.map(({ file, pasta }) => ({
+    file, folder: pasta.label, folder_id: pasta.id,
+    open: sessao?.file === file && sessao.pasta.id === pasta.id,
+  }));
+  if (sessao && (!sessao.vigente() || !items.some(i => i.open)))
+    c.notes.push("O arquivo aberto mudou ou saiu da lista. Reabra com open_project.");
+  return {
+    server_version: VERSAO,
+    items, total: items.length, returned: items.length,
+    open: sessao?.file ?? null, open_folder_id: sessao?.pasta.id ?? null,
+    folder: c.lidas.length === 1 ? c.lidas[0].label : null,
+    ...(c.notes.length ? { notes: c.notes } : {}),
+  };
+}
+
+function abreDaLista(c, args) {
+  const mesmoNome = c.itens.filter(i => i.file === args?.file);
+  if (mesmoNome.length > 1 && args.folder_id === undefined)
+    return { error: "há projetos com esse nome em mais de uma pasta",
+      hint: "Pergunte qual pasta usar e repita open_project com file e folder_id do mesmo item de list_projects." };
+  const item = mesmoNome.find(i => args.folder_id === undefined || i.pasta.id === args.folder_id);
+  if (!item) return { error: "projeto não encontrado nessa pasta",
+    hint: "Repita list_projects e use file e folder_id do mesmo item, sem acrescentar caminhos." };
+  return abreProjeto(item);
+}
+
+// O diagnóstico e a negociação MCP funcionam antes de ler o primeiro projeto.
+if (!doctor && process.stdin.isTTY && !pastas) {
+  recusaBoot = abreProjeto({ file: basename(alvo) });
+  if (recusaBoot) {
+    console.error("qualilab-mcp:", recusaBoot.error);
+    if (process.stdin.isTTY) process.exit(1);
   }
-  if (!bloqueado && !recusaBoot) console.error("qualilab-mcp: " + resumoDoAberto());
-} else {
-  const achados = listaArquivos();
-  // pasta com UM projeto abre sozinha: o caso comum não deve custar duas chamadas ao modelo
-  if (achados.length === 1) {
-    try { abreProjeto(join(pasta, achados[0])); console.error("qualilab-mcp: " + resumoDoAberto()); }
-    catch (e) { console.error("qualilab-mcp: " + (e && e.semIa ? achados[0] + " declara não usar IA — não foi aberto"
-                                                              : "falhei ao abrir " + achados[0] + " — " + (e && e.message || e))); }
-  } else {
-    console.error(`qualilab-mcp: ${achados.length} projeto(s) em ${pasta} — nenhum aberto ainda`);
-  }
+} else if (!doctor && process.stdin.isTTY) {
+  const c = catalogo(pastas);
+  if (c.erro) console.error("qualilab-mcp:", c.erro.error);
+  else abreUnico(c);
+  if (c.erro && process.stdin.isTTY) process.exit(1);
 }
 
 // diferença 1: a lista anunciada não tem suggest_terms, e search_corpus leva a nota anexada
+const STATUS = { name: "get_status", parameters: { type: "object", properties: {} },
+  description: "Confere a instalação e a disponibilidade dos arquivos sem devolver nomes, caminhos ou conteúdo. Mostra versões, modo, pastas acessíveis e quantidade de arquivos. A presença de um arquivo não garante que o projeto seja válido ou permita o uso de IA." };
 const TOOLS = [
-  ...(pasta ? TOOLS_PASTA : []),                                       // diferenças 4 e 5
+  ...(pastas ? TOOLS_PASTA : []),                                       // diferenças 4 e 5
   ...QL_TOOLS
     .filter(t => t.name !== "suggest_terms")
     .map(t => t.name === "search_corpus" ? { ...t, description: t.description + NOTA_PORTA_B } : t),
 ];
+TOOLS.push(STATUS);
 const ANUNCIADOS = new Set(TOOLS.map(t => t.name));
 
 /* ANOTAÇÕES (`annotations` do MCP) — a submissão ao diretório da Anthropic EXIGE title e os hints
@@ -273,6 +304,16 @@ const ANUNCIADOS = new Set(TOOLS.map(t => t.name));
  * openWorldHint FALSO: não há rede nem acesso fora da pasta servida; o universo é fechado e é o
  * que o pesquisador escolheu. */
 const TITULOS = {
+  get_status: "Diagnóstico da instalação",
+  list_vocabulary: "Vocabulário do texto mascarado",
+  code_by_category: "Código por categoria",
+  code_cooccurrence: "Sobreposição de códigos",
+  verify_quotes: "Conferir citações",
+  propose_codings: "Preparar propostas para revisão",
+  intercoder_summary: "Revisão entre codificadores",
+  audit_codebook: "Verificar o esquema de códigos",
+  list_links: "Conexões registradas",
+  activity_summary: "Resumo da atividade",
   list_projects: "Projetos na pasta",
   open_project: "Abrir projeto",
   get_project: "Retrato do projeto",
@@ -298,7 +339,11 @@ function anotada(t) {
 /* O VOCABULÁRIO, numa constante só: ele vai no `instructions` do initialize E no corpo do prompt
  * de partida. Uma segunda cópia escrita à mão divergiria na próxima edição do index.html — o
  * QL_PREAMBLE é EXTRAÍDO de lá pelo gen_core, e texto copiado não acompanha a extração. */
-const VOCABULARIO = QL_PREAMBLE + (pasta ? NOTA_PASTA : "");
+const NOTA_VERSAO =
+  `\n\nVERSÃO DO PLUGIN: este servidor é o QualiLab MCP v${VERSAO}. ` +
+  "Ao listar projetos, abrir um projeto pela primeira vez na conversa ou relatar um erro de acesso, " +
+  "informe discretamente a versão do plugin (campo server_version). Não repita nas respostas seguintes de análise.";
+const VOCABULARIO = QL_PREAMBLE + (pastas ? NOTA_PASTA : "") + NOTA_VERSAO;
 
 /* PROMPTS — o que a skill é para o plugin, o prompt é para a extensão. O .mcpb não tem mecanismo
  * de skills (é um pacote de SERVIDOR, não de instruções), e o chat do Claude Desktop é justamente
@@ -307,6 +352,10 @@ const VOCABULARIO = QL_PREAMBLE + (pasta ? NOTA_PASTA : "");
  * comum do modelo aqui é analisar antes de chamar get_project.
  * SERVIDOS DE VERDADE (prompts/list e prompts/get), e não só declarados no manifesto: declarar sem
  * implementar deixa um botão que falha ao ser clicado. */
+const INICIO = pastas
+  ? "Chame list_projects. Se houver vários projetos, pergunte qual abrir indicando as pastas. " +
+    "Use file e folder_id do mesmo item em open_project. Se falhar, pare. Depois chame get_project."
+  : "Comece chamando get_project.";
 const PROMPTS = [
   /* O DEGRAU ANTERIOR AOS OUTROS TRÊS, e vem primeiro na lista porque é onde se começa. Os outros
    * são TAREFAS: quem escolhe "mapear o esquema" já sabe o que quer. Faltava a porta de quem abre
@@ -326,11 +375,8 @@ const PROMPTS = [
       "Vamos trabalhar com o meu projeto QualiLab. O que vem abaixo é o vocabulário desta" +
       " ferramenta, e o erro mais comum aqui é analisar antes de abrir o projeto.\n\n" +
       VOCABULARIO + "\n\n" +
-      (pasta
-        ? "Agora abra o projeto: chame list_projects, depois open_project (se houver mais de um," +
-          " me pergunte qual) e só então get_project."
-        : "Agora abra o projeto: comece chamando get_project.") +
-      "\n\nFeito isso, me diga em três ou quatro linhas o que há aqui — quantos documentos," +
+      INICIO +
+      "\n\nFeito isso, informe discretamente a versão do plugin (server_version) e me diga em três ou quatro linhas o que há aqui — quantos documentos," +
       " quantos códigos, quantos trechos, se existe gabarito e quanto do corpus está sob censura" +
       " — e então me ofereça, em lista curta, o que dá para pedir a partir deste projeto: mapear" +
       " o esquema de códigos, reunir as evidências de um código, buscar um termo no corpus, ler" +
@@ -345,12 +391,8 @@ const PROMPTS = [
     // list_projects/open_project, e mandar chamar ferramenta inexistente gasta um turno e ensina
     // o modelo a duvidar da própria lista
     texto: () =>
-      (pasta
-        ? "Abra o projeto QualiLab disponível e me dê o retrato inicial. Siga esta ordem: chame" +
-          " list_projects, depois open_project no que houver (se houver mais de um, me pergunte" +
-          " qual), e só então get_project."
-        : "Me dê o retrato inicial deste projeto QualiLab. Comece chamando get_project.") +
-      " Depois me diga, em texto corrido: quantos documentos há e de que tipo, como" +
+      "Me dê o retrato inicial do projeto QualiLab. " + INICIO +
+      " Depois informe discretamente a versão do plugin (server_version) e me diga, em texto corrido: quantos documentos há e de que tipo, como" +
       " está organizado o esquema de códigos, quais camadas e codificadores existem, e quanto do" +
       " corpus está sob censura. Não analise conteúdo ainda — quero saber com o que estou lidando.",
   },
@@ -360,7 +402,7 @@ const PROMPTS = [
     description: "Descreve a árvore de códigos com contagens, separando famílias de códigos folha.",
     arguments: [],
     texto: () =>
-      "Mapeie o esquema de códigos deste projeto. Chame get_project e depois list_codes. Ao" +
+      INICIO + " Mapeie o esquema de códigos deste projeto com list_codes. Ao" +
       " apresentar, separe as FAMÍLIAS (códigos com filhos, que agrupam e não recebem trechos" +
       " diretamente) dos códigos folha, e para cada uma mostre os dois números de contagem" +
       " (diretos e com descendentes) explicando o que cada um significa. Diga de que camada vêm as" +
@@ -376,71 +418,74 @@ const PROMPTS = [
     ],
     texto: (a) =>
       `Reúna as evidências do código "${a.codigo || "(peça o nome ao pesquisador)"}" neste projeto.` +
-      " Chame get_project, ache o código com list_codes e traga os trechos com list_codings. Para" +
+      " " + INICIO + " Ache o código com list_codes e traga os trechos com list_codings. Para" +
       " cada trecho que citar, diga o documento, a camada e o codificador de onde veio, e cite" +
       " apenas texto que a ferramenta devolveu nesta conversa. Se precisar de contexto ao redor de" +
       " um trecho, leia a janela com get_document_content antes de interpretar. Ao final, resuma o" +
       " que os trechos têm em comum e o que os divide — dizendo quantos você leu de quantos existem.",
   },
+  { name: "buscar_casos_negativos", title: "Buscar casos negativos", arguments: [],
+    description: "Pergunte qual hipótese investigar. Use list_vocabulary e search_corpus para procurar contraexemplos, confira o contexto e use verify_quotes. Informe alcance e lacunas da busca. Não deduza o que há nas máscaras.", texto: () => INICIO + " Pergunte qual hipótese investigar. Use list_vocabulary e search_corpus para procurar contraexemplos, confira o contexto e use verify_quotes. Informe alcance e lacunas da busca. Não deduza o que há nas máscaras." },
+  { name: "revisar_discordancias", title: "Preparar a reunião de revisão", arguments: [],
+    description: "Use intercoder_summary e list_codings com review disagreed. Separe pendências, discordâncias e ausência de revisão. Cite documentos e intervalos, sem interpretar silêncio como acordo.", texto: () => INICIO + " Use intercoder_summary e list_codings com review disagreed. Separe pendências, discordâncias e ausência de revisão. Cite documentos e intervalos, sem interpretar silêncio como acordo." },
+  { name: "auditar_codebook", title: "Revisar o esquema de códigos", arguments: [],
+    description: "Use audit_codebook e list_codes para localizar definições ausentes, nomes repetidos e códigos sem uso. Confira exemplos antes de sugerir mudanças.", texto: () => INICIO + " Use audit_codebook e list_codes para localizar definições ausentes, nomes repetidos e códigos sem uso. Confira exemplos antes de sugerir mudanças." },
+  { name: "comparar_grupos", title: "Comparar grupos do corpus", arguments: [],
+    description: "Pergunte qual código, categoria e camada comparar. Use code_by_category, confira as células com list_codings e verifique as citações. Separe denominadores, trechos e aplicações e indique categorias de múltipla escolha.", texto: () => INICIO + " Pergunte qual código, categoria e camada comparar. Use code_by_category, confira as células com list_codings e verifique as citações. Separe denominadores, trechos e aplicações e indique categorias de múltipla escolha." },
 ];
 
-async function executa(nome, args) {
-  // tool fora da lista anunciada (suggest_terms, propose_codings, alucinação): o erro tem de
-  // listar as ferramentas DESTA porta — o default do corredor listaria as 8 da porta A
+async function executa(nome, args, signal) {
+  // tool fora da lista anunciada (suggest_terms, alucinação): o erro tem de
+  // listar as ferramentas DESTA porta — a porta A também tem suggest_terms
   if (!ANUNCIADOS.has(nome))
     return { error: `ferramenta desconhecida: ${nome}`,
              hint: `as disponíveis são ${TOOLS.map(t => t.name).join(", ")}` };
-  /* S7 — modo arquivo único com projeto declarado: a recusa vem ANTES de tudo, inclusive de
-     list_projects (que nem existe aqui). É o equivalente, nesta porta, de as telas de IA sumirem
-     no app: não há caminho que devolva material deste projeto. */
-  /* ALVO AUSENTE OU ILEGÍVEL — a recusa vem antes de tudo, como a do S7, e pelo mesmo motivo:
-     é o único caminho pelo qual "a pasta configurada não existe" chega a quem instalou. */
+  if (nome === STATUS.name) return qlArgsError(STATUS, args) || status();
+  if (!pastas && !sessao && !recusaBoot) recusaBoot = abreProjeto({ file: basename(alvo) });
   if (recusaBoot) return recusaBoot;
-  if (bloqueado) return recusaSemIa(bloqueado);
-  // the two session tools never reach the corridor, so they check their arguments here, with the
-  // same helper the corridor uses (an unknown name is refused, never ignored: M6)
-  const sessao = TOOLS_PASTA.find(t => t.name === nome);
-  const recusa = sessao && qlArgsError(sessao, args);
-  if (recusa) return recusa;
-  if (nome === "list_projects") {
-    const itens = listaArquivos();
-    return { items: itens.map(f => ({ file: f, open: aberto ? basename(aberto) === f : false })),
-             total: itens.length, returned: itens.length,
-             open: aberto ? basename(aberto) : null, folder: pasta,
-             ...(itens.length ? {} : { notes: ["a pasta não tem nenhum arquivo .qualilab"] }) };
-  }
+  const ferramenta = TOOLS_PASTA.find(t => t.name === nome);
   if (nome === "open_project") {
-    const pedido = args && args.file;
-    const itens = listaArquivos();
-    if (!itens.includes(pedido))                       // só nomes da lista — ver comentário em listaArquivos
-      return { error: `projeto não encontrado: ${pedido == null ? "(nenhum)" : pedido}`,
-               hint: itens.length ? `os desta pasta são ${itens.join(", ")}`
-                                  : "a pasta não tem nenhum arquivo .qualilab" };
-    try { abreProjeto(join(pasta, pedido)); } catch (e) {
-      // S7: o projeto que declara não usar IA tem recusa PRÓPRIA — cair na frase genérica de
-      // "arquivo corrompido" mandaria o modelo tentar de novo, e a decisão é do pesquisador, não
-      // um defeito do arquivo.
-      if (e && e.semIa) return recusaSemIa(pedido);
-      return { error: `não consegui abrir ${pedido}: ${e && e.message || e}`,
-               hint: "o arquivo pode estar corrompido ou não ser um .qualilab; tente outro de list_projects" };
-    }
-    console.error("qualilab-mcp: abriu " + resumoDoAberto());
-    nome = "get_project"; args = {};                   // devolve o mesmo retrato, como a descrição promete
+    escolhaExplicita = true;
+    sessao = null;
   }
-  if (!corredor)
+  if (ferramenta) {
+    const recusa = qlArgsError(ferramenta, args);
+    if (recusa) return recusa;
+  }
+  if (pastas && (ferramenta || !sessao)) {
+    const c = catalogo(pastas);
+    if (c.erro) return c.erro;
+    if (nome === "open_project") {
+      const erro = abreDaLista(c, args);
+      if (erro) return erro;
+      nome = "get_project"; args = {};
+    } else {
+      const erro = abreUnico(c);
+      if (nome === "list_projects") {
+        if (erro) c.notes.push(erro.error, erro.hint);
+        return listaProjetos(c);
+      }
+      if (erro) return erro;
+    }
+  }
+  if (!sessao)
     return { error: "nenhum projeto aberto",
              hint: "chame list_projects e depois open_project antes de qualquer outra ferramenta" };
+  // Outra requisição pode trocar a sessão durante o await. A fonte acompanha o executor.
+  const { corredor, file, pasta, vigente } = sessao;
+  if (!vigente()) return desatualizado();
   let r;
   try {
-    r = await corredor.run(nome, args || {});
+    r = await corredor.run(nome, args || {}, signal);
+    if (!vigente()) return desatualizado();
   } catch (e) { // nenhum tool lança por contrato; se lançar, vira DADO — o modelo precisa sair dele
-    return { error: `falha ao executar ${nome}: ${e && e.message || e}`,
+    return { error: `falha ao executar ${nome}`,
              hint: "tente outros argumentos ou outra ferramenta; o projeto não foi alterado" };
   }
   if (nome === "get_project" && r && !r.error)
-    r = { ...r, source: { file: basename(aberto), ...(pasta ? { folder: pasta } : {}),
-      note: "retrato do projeto no momento da exportação deste arquivo; o servidor não relê o arquivo" +
-        (pasta ? ", mas open_project troca de projeto a qualquer momento" : " enquanto roda") } };
+    r = { ...r, server_version: VERSAO, source: { file, ...(pasta ? { folder: pasta.label, folder_id: pasta.id } : {}),
+      note: "Retrato da exportação. Se o arquivo mudar, a leitura será suspensa" +
+        (pasta ? " até nova abertura com open_project." : " até reiniciar o servidor.") } };
   if (nome === "search_corpus" && r && r.error === "query vazia")
     r = { ...r, hint: HINT_QUERY_VAZIA_B };
   return r;
@@ -459,16 +504,17 @@ function respondeErro(id, code, message) {
   process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id, error: { code, message } }) + "\n");
 }
 
-const rl = createInterface({ input: process.stdin, terminal: false });
+const rl = !doctor && createInterface({ input: process.stdin, terminal: false });
 // NOTHING a client sends may take the process down. The parse below filters what is not a request
 // object; this catch covers the rest: a field the MODEL controls, such as {"toString":1} where a
 // string was expected, threw while being interpolated inside executa, an unhandled rejection.
-rl.on("line", async (linha) => {
+if (rl) rl.on("line", async (linha) => {
   let id;
   try { const m = JSON.parse(String(linha).trim() || "null"); id = m && typeof m === "object" ? m.id : undefined; } catch { /* not JSON: trataLinha ignores it */ }
   try { await trataLinha(linha); }
   catch (e) { if (id !== undefined) respondeErro(id, -32603, "erro interno ao tratar o pedido"); }
 });
+const ativos = new Map();
 async function trataLinha(linha) {
   linha = linha.trim();
   if (!linha) return;
@@ -489,6 +535,8 @@ async function trataLinha(linha) {
       serverInfo: { name: "qualilab", title: "QualiLab — leitura do corpus", version: VERSAO },
       instructions: VOCABULARIO,
     });
+  } else if (method === "notifications/cancelled") {
+    ativos.get(params?.requestId)?.abort();
   } else if (method === "notifications/initialized" || method.startsWith("notifications/")) {
     // notificações não têm resposta
   } else if (method === "ping") {
@@ -496,8 +544,23 @@ async function trataLinha(linha) {
   } else if (method === "tools/list") {
     responde(id, { tools: TOOLS.map(anotada) });
   } else if (method === "tools/call") {
-    const saida = await executa(params && params.name, params && params.arguments);
-    responde(id, { content: [{ type: "text", text: JSON.stringify(saida) }], isError: false });
+    const ac = new AbortController();
+    ativos.set(id, ac);
+    try {
+      const saida = await executa(params?.name, params?.arguments, ac.signal);
+      if (ac.signal.aborted) return;
+      const resposta = saida && saida.error && !saida.server_version
+        ? { ...saida, server_version: VERSAO } : saida;
+      let text = JSON.stringify(resposta);
+      if (!resposta.error && Number.isSafeInteger(budget) && budget > 0) {
+        if (text.length > budget - consumed)
+          text = JSON.stringify({ error: "Limite de caracteres da sessão", remaining: budget - consumed,
+            server_version: VERSAO,
+            hint: "Reduza limit ou length. Para renovar o orçamento, reinicie o servidor." });
+        else consumed += text.length;
+      }
+      responde(id, { content: [{ type: "text", text }], isError: false });
+    } finally { ativos.delete(id); }
   } else if (method === "prompts/list") {
     responde(id, { prompts: PROMPTS.map(p => ({
       name: p.name, title: p.title, description: p.description, arguments: p.arguments })) });
@@ -522,4 +585,4 @@ async function trataLinha(linha) {
     respondeErro(id, -32601, "método não suportado: " + method);
   }
 }
-rl.on("close", () => process.exit(0));
+// Ao fechar stdin, deixe o Node escoar as respostas pendentes em stdout.

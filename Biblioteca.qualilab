@@ -1,0 +1,55 @@
+{
+  "_meta": {
+    "id": "file-project",
+    "name": "Biblioteca de bairro",
+    "mode": "individual",
+    "displayName": "Equipe fictícia",
+    "restrict_ai": "none"
+  },
+  "documents": [
+    {
+      "id": "entrevista-a",
+      "name": "Entrevista A",
+      "content": "O horário da biblioteca me ajuda a estudar depois do trabalho."
+    },
+    {
+      "id": "entrevista-b",
+      "name": "Entrevista B",
+      "content": "No sábado, o horário é curto. Prefiro estudar em casa."
+    }
+  ],
+  "categories": [],
+  "doc_values": [],
+  "codes": [
+    {
+      "id": "horario",
+      "name": "Horário de atendimento",
+      "parent_id": null,
+      "is_redaction": false,
+      "color": "#36726C"
+    }
+  ],
+  "codings": [
+    {
+      "id": "trecho-0",
+      "document_id": "entrevista-a",
+      "code_id": "horario",
+      "span_start": 0,
+      "span_end": 62,
+      "quote": "O horário da biblioteca me ajuda a estudar depois do trabalho.",
+      "author_name": "Equipe fictícia",
+      "layer": "individual"
+    },
+    {
+      "id": "trecho-1",
+      "document_id": "entrevista-b",
+      "code_id": "horario",
+      "span_start": 0,
+      "span_end": 29,
+      "quote": "No sábado, o horário é curto.",
+      "author_name": "Equipe fictícia",
+      "layer": "individual"
+    }
+  ],
+  "memos": []
+}
