@@ -3,12 +3,15 @@
 [Português](README.md) · [English](README.en.md)
 
 1. Crea la carpeta **QualiLab** dentro de **Documentos**. Guarda allí [Biblioteca.qualilab](Biblioteca.qualilab) con el botón de descarga del archivo original.
-2. En Claude Desktop, abre [qualilab.mcpb](https://github.com/LuizPF42/QualiLab-plugin/releases/latest/download/qualilab.mcpb) y deja la carpeta en blanco. Claude incluye Node.js. Para gestionar las actualizaciones desde el marketplace, instala Node.js 18 o posterior, añade `LuizPF42/QualiLab-plugin` en Plugins e instala `qualilab`.
+2. Instálalo en el asistente que usas.
+   - **Claude** (app): descarga [qualilab.mcpb](https://github.com/LuizPF42/QualiLab-plugin/releases/latest/download/qualilab.mcpb) e instálalo en **Configuración → Aplicación de escritorio → Extensiones → Configuración avanzada → Instalar extensión**, dejando la carpeta en blanco. El doble clic en el archivo funciona en pocos equipos.
+   - **ChatGPT / Codex**: comprueba que `node -v` funcione. Instala [Node.js LTS](https://nodejs.org) si hace falta. En una sesión con ejecución local, añade el marketplace `LuizPF42/QualiLab-plugin` en Plugins e instala `qualilab` (o ejecuta los dos comandos `codex` de abajo).
+   - **Gemini, en Google Antigravity**: escribe al agente `https://github.com/LuizPF42/QualiLab-plugin instala el plug-in`.
 3. Reinicia el cliente local. Pide “Enumera mis proyectos de QualiLab por carpeta. Abre Biblioteca.qualilab y cuenta los documentos, códigos y fragmentos distintos”. Espera **Biblioteca de bairro, 2 documentos, 1 código y 2 fragmentos**.
 
-## Otros clientes locales
+## Otros caminos
 
-Usa los comandos de tu cliente. Escribe los comandos con barra en Claude Code y los demás en la terminal. El cliente debe admitir MCP local.
+En la app de Claude también puedes instalar desde el marketplace (`LuizPF42/QualiLab-plugin` en Plugins, luego `qualilab`): las actualizaciones llegan solas, pero necesita Node.js 18 o posterior. Usa la extensión o el plugin del marketplace, nunca los dos. Escribe los comandos con barra en Claude Code y los demás en la terminal. El cliente debe admitir MCP local.
 
 ```sh
 # Claude Code
@@ -23,7 +26,7 @@ codex plugin add qualilab@qualilab
 gemini extensions install https://github.com/LuizPF42/QualiLab-plugin
 ```
 
-En Antigravity copia `plugins/qualilab` a `~/.gemini/config/plugins/qualilab`. Consulta la [configuración para Gemini Code Assist](README.md#gemini-code-assist-vs-code--jetbrains).
+Para instalar a mano en Antigravity, copia `plugins/qualilab` a `~/.gemini/config/plugins/qualilab`.
 
 ## Tu proyecto
 

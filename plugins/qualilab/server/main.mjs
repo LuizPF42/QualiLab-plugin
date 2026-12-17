@@ -39,7 +39,7 @@ import { lerZip } from "./zip.mjs";
 import { QL_PREAMBLE, QL_TOOLS, makeQlToolRunner, unpackPdfIndex, qlArgsError } from "./ql-core.gen.mjs";
 import { catalogo, pastasPadrao } from "./pastas.mjs";
 
-const VERSAO = "1.6.0";
+const VERSAO = "1.6.1";
 
 /* ------------------------------------------------------------------------------------------
  * As TRÊS diferenças deliberadas em relação à porta A — e só elas (documentadas no README):

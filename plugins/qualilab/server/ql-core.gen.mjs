@@ -293,7 +293,9 @@ function maskRedactedContent(content, codings, maskedCodeIds, opts){
 
 /* MEMO ON REDACTION. The mask covers the TEXT; two memos are the same text by another road: the
    DEFINITION of a redaction code (scope code), which tends to describe the removed data itself, and
-   the note written on a redacted coding (scope coding: "the speaker here is ..."). Both stay out of
+   the note written on a redacted coding (scope coding: "the speaker here is ..."), or on an analytic
+   coding whose span TOUCHES a redacted range (dec/2026, rangesTouch: it used to need the redaction to
+   COVER the span, and a note naming the person went out beside the mask). Both stay out of
    everything that goes to a model. Single source: the MCP list_memos calls the predicate and the four
    AI panels call memosForModel, which also returns HOW MANY left, because the screen says so (M6).
    `codeOf(id)` answers the code_id of a coding.
@@ -301,17 +303,17 @@ function maskRedactedContent(content, codings, maskedCodeIds, opts){
    `allCodings` (the aggregate still loading, or the coding gone) cannot be cleared, so it stays out
    too. It is counted apart (`pendentes`), because saying "about redaction" would be false: the
    screen says it is waiting, and the note comes back once the aggregate arrives. */
-function memoOnRedaction(m, redIds, codeOf, isCovered){
+function memoOnRedaction(m, redIds, codeOf, touches){
   if(!m || !redIds || !redIds.size) return false;
   if(m.scope==='code') return redIds.has(m.target_id);
-  if(m.scope==='coding') return redIds.has(codeOf(m.target_id)) || !!(isCovered && isCovered(m.target_id));
+  if(m.scope==='coding') return redIds.has(codeOf(m.target_id)) || !!(touches && touches(m.target_id));
   return false;
 }
 function memosForModel(memos, codes, allCodings, docs){
-  const red = new Set((codes||[]).filter(c=>c.is_redaction).map(c=>c.id));
+  const red = redactionSubtreeIds(codes);   // the subtree of a flagged code too (fail-closed)
   if(!red.size) return { memos: memos||[], fora: 0 };
   const codingById = {}; (allCodings||[]).forEach(c=>{ codingById[c.id] = c; });
-  let isCovered = null;
+  let touches = null;
   if(docs && docs.length){
     const docById = {}; docs.forEach(d=>{ docById[d.id] = d; });
     const rangesCache = new Map();
@@ -320,13 +322,13 @@ function memosForModel(memos, codes, allCodings, docs){
       if(!rangesCache.has(docId)) rangesCache.set(docId, redactionRanges(allCodings||[], red, docId, docById[docId]?.content || ''));
       return rangesCache.get(docId);
     };
-    isCovered = (id)=>{
+    touches = (id)=>{
       const c = codingById[id];
       if(!c || !(c.span_end > c.span_start)) return false;
-      return rangesFor(c.document_id).some(([rs, re]) => rs <= c.span_start && re >= c.span_end);
+      return rangesTouch(rangesFor(c.document_id), c.span_start, c.span_end);
     };
   }
-  const sobre = m => memoOnRedaction(m, red, id=>codingById[id]?.code_id, isCovered);
+  const sobre = m => memoOnRedaction(m, red, id=>codingById[id]?.code_id, touches);
   const incerto = m => m && m.scope==='coding' && !(m.target_id in codingById);
   const cheio = m => m.content && m.content.trim();
   const lista = memos||[];
@@ -603,6 +605,48 @@ function redactionRanges(allC, redactionCodeIds, docId, content){
   const m=[]; for(const x of r){ const last=m[m.length-1]; if(last && x[0]<=last[1]) last[1]=Math.max(last[1],x[1]); else m.push([...x]); }
   return m;
 }
+/* The redaction codes of everything that leaves the app (Report pieces, ATI reader, W3C, standard
+   report, the MCP tools, the AI panels): the flagged ones AND everything under them. The flag
+   cascades on every write path of the app (setCodeRedaction, addCode, reparentSubtree), but a
+   .qualilab from elsewhere, an old one or a half-written import can carry a child without it, and
+   what leaves closes (fail-closed). */
+function redactionSubtreeIds(codes){
+  return codeSubtreeIds((codes || []).filter(c=>c && c.is_redaction).map(c=>c.id), codes);
+}
+/* Does [s, e) TOUCH a redacted range? The analytic note of a piece that touches one stays out of the
+   same outputs and of what goes to a model (memosForModel): the quote shows the mask where the name
+   was, and a note beside it naming the person undoes it (dec/2026; the W3C and the AI panels used to
+   drop the note only when the redaction COVERED the piece, and the ATI never dropped it). A broken
+   anchor makes redactionRanges close the whole document, so every note of that document stays out. */
+function rangesTouch(ranges, s, e){
+  return (ranges || []).some(([rs, re])=> rs < e && s < re);
+}
+
+/* ===== Filtro de CODIGO dos leitores (set/2026) — o irmao do "Ver:" =====
+   O "Ver:" recorta por QUEM codificou; este recorta por O QUE foi codificado. Vale para os DOIS
+   leitores de documento inteiro (Codificacao e Leitura > Documentos) e e UM estado so, compartilhado
+   como o "Ver:" (decisao do autor): filtrar na Leitura e seguir pelo "codificar ->" mantem o recorte.
+   VARIOS CODIGOS DE UMA VEZ (v1.4.61, pedido do autor): o recorte e a UNIAO — "mostre onde aparece
+   A ou B" —, que e a pergunta de quem compara dois codigos no mesmo texto. Intersecao ("so onde A e B
+   se sobrepoem") e outra pergunta, e ja tem casa: a Co-ocorrencia dos Graficos.
+   FAMILIA INCLUI OS SUBCODIGOS, como na sub-aba Trechos: familia nao recebe trecho por construcao,
+   entao filtrar so pelo id dela mostraria sempre um documento sem grifo nenhum.
+   O que ele recorta: os grifos do leitor, o minimapa, o que os menus de botao direito enxergam (o
+   que nao se ve nao se remove por engano) e, na Leitura, a contagem por documento da lista, que
+   passa a dizer ONDE os codigos aparecem. O que NAO recorta: o painel de codigos da Codificacao, a
+   sub-aba Trechos (que tem o seu proprio seletor) e o PDF original. */
+// `codeIds`: um id OU uma lista deles; devolve o conjunto com toda a descendencia de cada um
+function codeSubtreeIds(codeIds, codes){
+  const ids = new Set(Array.isArray(codeIds) ? codeIds : [codeIds]);
+  let added = true;
+  // ponto fixo, e nao recursao: o `!ids.has` e o que impede um ciclo de .qualilab alheio de nao
+  // terminar (a mesma defesa do ancestorsOf, pelo outro lado da arvore)
+  while(added){
+    added = false;
+    (codes||[]).forEach(c=>{ if(c.parent_id && ids.has(c.parent_id) && !ids.has(c.id)){ ids.add(c.id); added = true; } });
+  }
+  return ids;
+}
 
 // Uma única execução isolada por busca. Os dados entram por mensagem, nunca no código.
 // O prazo vale para todos os documentos juntos e um cancelamento termina também um exec em curso.
@@ -689,7 +733,7 @@ function qlProjectVersion(docs,codes,maskedOf){
 }
 
 function qlCheckBatch(a,proposing,env){
-  const {version,docById,maskedOf,pageOf,codeById,kidsOf,analyticCodings}=env;
+  const {version,docById,maskedOf,pageOf,kidsOf,analyticCodings,isCode}=env;
   if(a.project_version!==version()) return qlFailure('versão ausente ou diferente','Reabra o projeto, chame get_project e confira novamente os trechos.');
   const rows=proposing?a.proposals:a.quotes;
   if(!Array.isArray(rows)||!rows.length||rows.length>100) return qlFailure('lote inválido','Envie de 1 a 100 itens por vez.');
@@ -710,7 +754,7 @@ function qlCheckBatch(a,proposing,env){
     }
     if(status==='verified'){
       if(Object.keys(x).some(k=>!['document_id','code_id','span_start','span_end','quote','reason'].includes(k))) status='invalid_fields';
-      else if(typeof code_id!=='string'||!Object.hasOwn(codeById,code_id)||codeById[code_id].is_redaction||kidsOf[code_id]?.length) status='invalid_code';
+      else if(!isCode(code_id)||kidsOf[code_id]?.length) status='invalid_code';
       else if(typeof reason!=='string'||!reason.trim()||reason.length>2000) status='invalid_reason';
       else if(seen.has(key(x))) status='duplicate';
     }
@@ -1174,7 +1218,7 @@ function makeQlToolRunner(ctx){
     .forEach((d,i)=>{ ordemDoc[d.id] = i; });
   const docRank = id => ordemDoc[id] ?? docs.length;
   const codeById = Object.create(null); codes.forEach(c=>{ codeById[c.id] = c; });
-  const redIds = new Set(codes.filter(c=>c.is_redaction).map(c=>c.id));
+  const redIds = redactionSubtreeIds(codes);   // the subtree of a flagged code too (fail-closed, as every output)
   const codingsOfDoc = Object.create(null); allCodings.forEach(c=>{ (codingsOfDoc[c.document_id] = codingsOfDoc[c.document_id] || []).push(c); });
   const kidsOf = Object.create(null); codes.forEach(c=>{ if(c.parent_id) (kidsOf[c.parent_id] = kidsOf[c.parent_id] || []).push(c); });
   const memoOf = {}; (memos||[]).forEach(m=>{ memoOf[m.scope+':'+m.target_id] = m; });

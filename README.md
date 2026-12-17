@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [Español](README.es.md)
 
-Aponta o **Claude**, o **ChatGPT**, o **Gemini** ou o **Google Antigravity** que você já usa para o corpus de um projeto
+Aponta o assistente que você já usa, **Claude**, **ChatGPT** ou **Gemini** (no Google Antigravity), para o corpus de um projeto
 [QualiLab](https://github.com/LuizPF42/QualiLab): documentos, códigos, trechos codificados e
 memos. O assistente passa a **pedir** o material em vez de recebê-lo colado numa caixa de texto.
 
@@ -10,11 +10,16 @@ memos. O assistente passa a **pedir** o material em vez de recebê-lo colado num
 
 1. Crie **QualiLab** dentro de **Documentos**. Salve ali o [projeto fictício Biblioteca.qualilab](Biblioteca.qualilab)
    pelo botão de baixar o arquivo original. [Download direto no repositório público](https://raw.githubusercontent.com/LuizPF42/QualiLab-plugin/main/Biblioteca.qualilab).
-2. **No Claude Desktop sem Node.js**, baixe [qualilab.mcpb](https://github.com/LuizPF42/QualiLab-plugin/releases/latest/download/qualilab.mcpb),
-   abra o arquivo e deixe a pasta em branco. **Com Node.js 18 ou posterior**, use o
-   [marketplace do Claude](#aplicativo-do-claude-recomendado-pelo-marketplace) para gerenciar atualizações.
-   Há instruções para [Codex](#chatgpt-app--codex), [Claude Code](#claude-code-no-terminal),
-   [Gemini](#gemini-cli) e [Antigravity](#google-antigravity-ide--cli--20).
+2. Instale no assistente que você usa.
+   - **Claude** (app): baixe [qualilab.mcpb](https://github.com/LuizPF42/QualiLab-plugin/releases/latest/download/qualilab.mcpb)
+     e instale em **Configurações → Aplicativo para desktop → Extensões → Configurações avançadas →
+     Instalar extensão**, deixando a pasta em branco ([passo a passo](#claude-mcpb)).
+   - **ChatGPT / Codex**: confira se `node -v` responde no terminal. Se precisar, instale o [Node.js LTS](https://nodejs.org).
+     Adicione o marketplace `LuizPF42/QualiLab-plugin` e instale `qualilab` ([passo a passo](#chatgpt-codex)).
+   - **Gemini, no Google Antigravity**: escreva numa conversa com o agente
+     `https://github.com/LuizPF42/QualiLab-plugin instale o plug-in` ([detalhes](#antigravity)).
+
+   Os outros caminhos (o marketplace no app do Claude, o Claude Code e o Gemini CLI) estão em [Instalar](#instalar).
 3. Abra uma conversa nova e peça **“Liste os projetos do QualiLab por pasta. Abra Biblioteca.qualilab
    e conte os documentos, códigos e trechos distintos.”** Espere **Biblioteca de bairro, 2 documentos,
    1 código e 2 trechos**. Se houver nomes repetidos, confirme a pasta.
@@ -76,81 +81,75 @@ fornecedor. O aviso é justo, e a resposta é esta:
   turno, que é exatamente o que aquela chave desliga no aplicativo. Como a censura, **não é uma
   tranca**: quem reativar a IA no próprio QualiLab e exportar de novo, passa.
 
-## Requisito, e ele não vale para todos
+## Qual instalação escolher
 
-| Cliente | Instalação | Precisa de Node.js? |
+Escolha a linha do assistente que você já usa. Os três caminhos dão acesso às mesmas ferramentas.
+
+| Assistente | Instalação | Precisa de algo extra? |
 | :-- | :-- | :-- |
-| **App do Claude** (recomendado) | marketplace deste repo | **sim**, `node` no PATH |
-| **App do Claude** sem Node | arquivo `.mcpb` (Releases) | **não** — o app fornece o runtime |
-| ChatGPT (app) / Codex | marketplace deste repo | **não** — o app provisiona o runtime dele |
-| Claude Code no terminal | marketplace deste repo | **sim**, `node` no PATH |
-| **Gemini CLI** | `gemini extensions install` | **já está lá** — o Gemini CLI é um programa Node |
-| Gemini Code Assist (VS Code / JetBrains) | um bloco em `settings.json` | **sim**, `node` no PATH |
-| **Google Antigravity** (IDE / CLI / 2.0) | copiar a pasta do plugin | **sim**, `node` no PATH |
+| **Claude** (app) | arquivo `.mcpb` (Releases) | não |
+| **ChatGPT** (app) / Codex | marketplace deste repo | Node.js disponível no PATH |
+| **Gemini**, no Google Antigravity (IDE / CLI / 2.0) | apontar o repositório e pedir para instalar | não |
+
+Há também outros caminhos:
+
+| Assistente | Instalação | Precisa de algo extra? |
+| :-- | :-- | :-- |
+| Claude (app), com atualização automática | marketplace deste repo | o Node.js |
+| Claude Code no terminal | marketplace deste repo | o Node.js |
+| Gemini CLI | `gemini extensions install` | não |
 | Gemini (app de chat, gemini.google.com) | **não dá** — veja abaixo | — |
 
-**No aplicativo do Claude, instale pelo marketplace deste repositório.** As ferramentas aparecem
-nas conversas do app, e as versões novas chegam sozinhas, porque quem as entrega é o marketplace.
-O preço é o `node` no PATH do sistema. **Sem Node, use a extensão `.mcpb`**: ela traz o runtime
-junto com o app e não exige instalar nada, mas não se atualiza sozinha.
-
-**Instale um OU outro, nunca os dois.** Com os dois, o assistente recebe dois conjuntos iguais de
-ferramentas sobre a mesma pasta e fica perguntando qual usar.
-
-O marketplace serve também o **ChatGPT/Codex** — onde o app resolve o runtime sozinho, sem instalar
-nada — e o **Claude Code no terminal**. No app do Claude e no Claude Code, o `node` precisa estar
-no PATH do sistema. Se for o seu caso e você não tem Node, instale a versão LTS em
-[nodejs.org](https://nodejs.org) e **reinicie o computador** (ou pelo menos saia e entre de novo na
-sua conta).
-
-> Reiniciar só o aplicativo pode não bastar, e o sintoma engana: o plugin aparece instalado,
-> mas o assistente diz que não tem as ferramentas. É que cada programa herda o PATH de quem o
-> abriu, e o Windows não avisa os programas já em execução de que o PATH mudou — inclusive o
-> Explorer, que é quem abre tudo. Depois de reiniciar, confira num terminal novo que `node -v`
-> responde.
+**No app do Claude, a extensão ou o marketplace, nunca os dois.** A extensão `.mcpb` não pede nada,
+mas versão nova não chega sozinha: você instala de novo quando sair. O marketplace traz as versões
+novas sozinho e precisa do [Node.js](https://nodejs.org) (versão LTS). Com os dois instalados, o
+assistente vê as ferramentas em dobro e fica perguntando qual usar.
 
 <details>
-<summary>Opção avançada no Windows se o aplicativo não encontrar o Node</summary>
+<summary><strong>Instalei e o assistente diz que não tem as ferramentas</strong></summary>
 
-Abra a pasta do plugin em um terminal e rode `server\run-windows.cmd --doctor`.
-Se o comando funcionar, confira se o Node está no PATH do aplicativo. Prefira configurar
-o caminho absoluto do executável nas configurações locais do cliente. Atualizações do
-plugin podem substituir alterações feitas dentro do cache.
+Primeiro, **reinicie o aplicativo**. Nos caminhos que precisam encontrar o Node.js (ChatGPT/Codex,
+marketplace no app do Claude e Claude Code), confira se `node -v` responde num terminal novo.
+Se o Node.js acabou de ser instalado e o app ainda não o encontra, **reinicie o computador**.
+
+O motivo: cada programa herda o PATH de quem o abriu, e o Windows não avisa os programas já em
+execução de que o PATH mudou, inclusive o Explorer, que é quem abre tudo.
+
+**Ainda não aparece, no Windows?** Abra a pasta do plugin em um terminal e rode
+`server\run-windows.cmd --doctor`. Se o comando funcionar, confira se o Node está no PATH do
+aplicativo. Prefira configurar o caminho absoluto do executável nas configurações locais do cliente:
+atualizações do plugin podem substituir alterações feitas dentro do cache.
 
 </details>
 
 ## Instalar
 
-Prepare [Documentos/QualiLab](#onde-o-plugin-procura) e siga apenas a seção do seu cliente.
+Prepare [Documentos/QualiLab](#onde-o-plugin-procura) e siga apenas a seção do seu assistente.
 
-[Claude com marketplace](#aplicativo-do-claude-recomendado-pelo-marketplace) · [Claude sem Node](#aplicativo-do-claude-sem-node-extensão-mcpb) · [Claude Code](#claude-code-no-terminal) · [ChatGPT/Codex](#chatgpt-app--codex) · [Gemini CLI](#gemini-cli) · [Gemini Code Assist](#gemini-code-assist-vs-code--jetbrains) · [Antigravity](#google-antigravity-ide--cli--20)
+<a id="claude-mcpb"></a>
+<details>
+<summary><strong>Claude (app): extensão <code>.mcpb</code></strong></summary>
 
-### Aplicativo do Claude (recomendado: pelo marketplace)
+1. Baixe o `qualilab.mcpb` da [última Release](https://github.com/LuizPF42/QualiLab-plugin/releases/latest).
+2. No app do Claude, abra **Configurações** e clique em **Aplicativo para desktop**, na lista da
+   esquerda.
+3. Desça a página até **Extensões** e clique em **Gerenciar**, ao lado. Abre a tela das extensões,
+   que de início diz "Nenhuma extensão instalada".
+4. Clique em **Configurações avançadas**.
+5. Desça até **Desenvolvedor de extensões** e clique em **Instalar extensão**. Acima do botão há um
+   aviso de ferramentas de desenvolvedor: é por esse botão que se instala uma extensão baixada como
+   arquivo.
+6. Escolha o `qualilab.mcpb` que você baixou e confirme. Quando o app perguntar pela pasta dos
+   projetos, deixe em branco: o plugin procura em Documentos/QualiLab sozinho.
+7. Abra uma conversa nova e peça para listar os projetos do QualiLab.
 
-Precisa de `node` no PATH (veja acima). Na tela de **Plugins** do app (em Configurações), clique em
-**Adicionar marketplace** e escreva no campo **URL**:
+Nenhum runtime precisa ser instalado: a extensão usa o Node.js que vem dentro do app do Claude. Se
+você já instalou pelo marketplace, não instale a extensão também.
 
-```
-LuizPF42/QualiLab-plugin
-```
-
-Depois **Sincronizar**, e instale o plugin `qualilab` que aparece na lista. Abra uma conversa nova
-e peça para listar os projetos do QualiLab.
-
-> O endereço é o **deste** repositório, `LuizPF42/QualiLab-plugin`, e não o do aplicativo QualiLab.
-> Com outro endereço, o app responde que "este repositório não é um marketplace" — o aviso é sobre
-> o endereço, não sobre o pacote.
-
-### Aplicativo do Claude sem Node (extensão `.mcpb`)
-
-Baixe o `qualilab.mcpb` da [última Release](https://github.com/LuizPF42/QualiLab-plugin/releases/latest) e, com o app do Claude aberto,
-**dê duplo clique no arquivo**: o app abre a tela de instalação da extensão. Nenhum runtime precisa
-ser instalado. Se você já instalou pelo marketplace, não instale a extensão também.
-
-> O lugar da instalação de extensão nas Configurações muda entre versões do app (a ajuda da
-> Anthropic cita *Configurações → App para desktop → Gerenciar* ao lado de *Extensões*, e antes era
-> *Configurações → Extensões*). O duplo clique dispensa achar o menu; medido em dezembro de 2026,
-> inclusive na versão da Microsoft Store, onde antes ele não funcionava.
+> **Atalho, quando funciona:** com o app aberto, um duplo clique no `qualilab.mcpb` abre a mesma
+> tela de instalação. Na maioria dos computadores isso não acontece, e o caminho acima é o que vale.
+> Os nomes das telas são os do app do Claude 19 (dezembro de 2026); se mudarem, procure por
+> **Extensões** nas Configurações.
 
 > **A extensão não se atualiza sozinha.** Um `.mcpb` instalado deste jeito é uma cópia local: nada
 > nele aponta de volta para este repositório, então versão nova não chega. Para atualizar, baixe o
@@ -158,20 +157,15 @@ ser instalado. Se você já instalou pelo marketplace, não instale a extensão 
 > vez em quando. (Pelo marketplace, no app do Claude, no Claude Code e no Codex, a versão nova
 > chega sozinha.)
 
-### Claude Code no terminal
+</details>
 
-Exige `node` no PATH (veja a tabela acima). O marketplace é o mesmo do app do Claude:
+<a id="chatgpt-codex"></a>
+<details>
+<summary><strong>ChatGPT (app) / Codex</strong></summary>
 
-```
-/plugin marketplace add LuizPF42/QualiLab-plugin
-/plugin install qualilab@qualilab
-```
-
-Depois, `/reload-plugins` (ou reinicie a sessão).
-
-### ChatGPT (app) / Codex
-
-Este caminho requer um cliente local com suporte a plugins MCP. Uma conversa comum na web não acessa a pasta do computador.
+Use o app de desktop em uma sessão com execução local ou o Codex no terminal. O servidor do
+QualiLab precisa que o cliente encontre o comando `node`. Instale o [Node.js LTS](https://nodejs.org)
+se o cliente não fornecer esse runtime.
 
 Em **Configurações → Modo desenvolvedor → Plugins → Adicionar marketplace de plugins**:
 
@@ -189,7 +183,72 @@ codex plugin add qualilab@qualilab
 **Reinicie o app depois de instalar.** A configuração dos servidores é lida só na inicialização,
 e quase todo sintoma de "não apareceu ferramenta nenhuma" é isso.
 
-### Gemini CLI
+</details>
+
+<a id="antigravity"></a>
+<details>
+<summary><strong>Gemini, no Google Antigravity (IDE / CLI / 2.0)</strong></summary>
+
+O Antigravity instala só de ser apontado para o repositório. Numa conversa com o agente, escreva:
+
+```
+https://github.com/LuizPF42/QualiLab-plugin instale o plug-in
+```
+
+Ele baixa o plugin, instala na pasta global de configuração (no Windows,
+`C:\Users\<você>\.gemini\config\plugins\qualilab`; no Linux e no macOS,
+`~/.gemini/config/plugins/qualilab`), confere que o servidor responde e diz onde gerenciar o plugin.
+Se a interface ainda não mostrar a página do plugin, atualize-a ou reinicie o aplicativo. Não precisa
+do Node.js.
+
+Para instalar à mão, copie a pasta `plugins/qualilab` do repositório para a pasta global acima
+(disponível em todos os projetos) ou para `.agents/plugins/qualilab` na raiz de um projeto
+(compartilhada pelo repositório). O Antigravity carrega a skill `qualilab` e inicia o servidor MCP
+pelo `mcp_config.json`.
+
+</details>
+
+### Outros caminhos
+
+<a id="claude-marketplace"></a>
+<details>
+<summary><strong>Claude (app) pelo marketplace, com o Node.js</strong></summary>
+
+Precisa do Node.js (veja acima). Na tela de **Plugins** do app (em Configurações), clique em
+**Adicionar marketplace** e escreva no campo **URL**:
+
+```
+LuizPF42/QualiLab-plugin
+```
+
+Depois **Sincronizar**, e instale o plugin `qualilab` que aparece na lista. Abra uma conversa nova
+e peça para listar os projetos do QualiLab. Se você já instalou a extensão `.mcpb`, não instale o
+plugin também.
+
+> O endereço é o **deste** repositório, `LuizPF42/QualiLab-plugin`, e não o do aplicativo QualiLab.
+> Com outro endereço, o app responde que "este repositório não é um marketplace" — o aviso é sobre
+> o endereço, não sobre o pacote.
+
+</details>
+
+<a id="claude-code"></a>
+<details>
+<summary><strong>Claude Code no terminal</strong></summary>
+
+Exige o Node.js (veja acima). O marketplace é o mesmo do app do Claude:
+
+```
+/plugin marketplace add LuizPF42/QualiLab-plugin
+/plugin install qualilab@qualilab
+```
+
+Depois, `/reload-plugins` (ou reinicie a sessão).
+
+</details>
+
+<a id="gemini-cli"></a>
+<details>
+<summary><strong>Gemini CLI</strong></summary>
 
 Este repositório também é uma **extensão do Gemini CLI** — o `gemini-extension.json` está na raiz,
 que é onde o instalador procura. Uma linha:
@@ -199,7 +258,7 @@ gemini extensions install https://github.com/LuizPF42/QualiLab-plugin
 ```
 
 Depois reinicie o `gemini`. Não há Node a instalar: o Gemini CLI **é** um programa Node, então o
-runtime que este servidor precisa já veio com ele — a seção do PATH acima não vale aqui.
+runtime que este servidor precisa já veio com ele — o problema do Node descrito acima não se aplica.
 
 Além das ferramentas, a extensão traz o vocabulário (o `GEMINI.md`, que é a mesma coisa que a
 *skill* entregue ao Claude Code e ao Codex) e os pontos de partida como comandos de barra:
@@ -215,48 +274,10 @@ caminho aos `args`:
 "args": ["${extensionPath}${/}plugins${/}qualilab${/}server${/}main.mjs", "C:\\Users\\voce\\Documentos\\corpus"]
 ```
 
-### Gemini Code Assist (VS Code / JetBrains)
+</details>
 
-O Code Assist lê servidores MCP de `~/.gemini/settings.json` — ou de `.gemini/settings.json` na raiz
-do projeto, que dá para versionar e compartilhar com a equipe. Clone este repositório onde quiser e
-aponte para ele:
-
-```json
-{
-  "mcpServers": {
-    "qualilab": {
-      "command": "node",
-      "args": ["/caminho/para/QualiLab-plugin/plugins/qualilab/server/main.mjs"]
-    }
-  }
-}
-```
-
-Este é o único caminho do Gemini em que o `node` precisa estar no PATH do sistema — vale a seção
-sobre reiniciar o computador, mais acima. (O Code Assist compartilha a pasta `~/.gemini` com o
-Gemini CLI, então a extensão instalada acima pode acabar valendo para os dois; o bloco em
-`settings.json` é o caminho documentado, e é o que eu recomendo se quiser garantia.)
-
-### Google Antigravity (IDE / CLI / 2.0)
-
-O Antigravity descobre plugins automaticamente na pasta global de configurações ou no diretório
-`.agents/` do seu projeto.
-
-**Instalação global (disponível em todos os projetos):**
-
-Clone ou copie a pasta `plugins/qualilab` do repositório para a sua configuração do Antigravity:
-
-- **Windows**: `C:\Users\<você>\.gemini\config\plugins\qualilab`
-- **Linux / macOS**: `~/.gemini/config/plugins/qualilab`
-
-**Instalação no projeto (compartilhada via repositório):**
-
-Copie `plugins/qualilab` para a pasta `.agents/plugins/qualilab` na raiz do seu projeto.
-
-O Antigravity carrega a skill `qualilab` e inicia o servidor MCP via `mcp_config.json`
-automaticamente. Vale a seção sobre o `node` no PATH, mais acima.
-
-### Gemini no navegador (gemini.google.com) — o que **não** dá
+<details>
+<summary><strong>Gemini no navegador (gemini.google.com): o que não dá</strong></summary>
 
 O app de chat do Gemini aceita apps personalizados, mas só pela **URL de um servidor MCP**: um
 endereço na internet, que o Google alcança. Este pacote não tem endereço nenhum — ele é um programa
@@ -270,6 +291,8 @@ fazer isso**, e é melhor dizer isso do que oferecer um túnel e chamar de compa
 
 Se você quer o Gemini lendo o seu corpus hoje, o caminho é o **Gemini CLI**, acima: mesma conta,
 mesmo modelo, e o corpus continua onde está.
+
+</details>
 
 ## Usar
 

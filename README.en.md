@@ -3,12 +3,15 @@
 [Português](README.md) · [Español](README.es.md)
 
 1. Create a **QualiLab** folder inside **Documents**. Download [Biblioteca.qualilab](Biblioteca.qualilab) there using the raw file download button.
-2. In Claude Desktop, open [qualilab.mcpb](https://github.com/LuizPF42/QualiLab-plugin/releases/latest/download/qualilab.mcpb) and leave the folder blank. Claude supplies Node.js. To manage updates through the marketplace, install Node.js 18+ and add `LuizPF42/QualiLab-plugin` under Plugins, then install `qualilab`.
+2. Install it in the assistant you use.
+   - **Claude** (app): download [qualilab.mcpb](https://github.com/LuizPF42/QualiLab-plugin/releases/latest/download/qualilab.mcpb) and install it under **Settings → Desktop app → Extensions → Advanced settings → Install extension**, leaving the folder blank. Double-clicking the file works on few computers.
+   - **ChatGPT / Codex**: check that `node -v` works. Install [Node.js LTS](https://nodejs.org) if needed. In a local execution session, add the marketplace `LuizPF42/QualiLab-plugin` under Plugins and install `qualilab` (or run the two `codex` commands below).
+   - **Gemini, in Google Antigravity**: tell the agent `https://github.com/LuizPF42/QualiLab-plugin install the plug-in`.
 3. Restart your local client. Ask “List my QualiLab projects by folder. Open Biblioteca.qualilab and count documents, codes and distinct excerpts.” Expect **Biblioteca de bairro, 2 documents, 1 code, 2 excerpts**.
 
-## Other local clients
+## Other routes
 
-Use the commands for your client. Enter slash commands in Claude Code and the others in a terminal. Local MCP support is required.
+In the Claude app you can also install from the marketplace (`LuizPF42/QualiLab-plugin` under Plugins, then `qualilab`): updates arrive by themselves, but it needs Node.js 18+. Use the extension or the marketplace plugin, never both. Enter slash commands in Claude Code and the others in a terminal. Local MCP support is required.
 
 ```sh
 # Claude Code
@@ -23,7 +26,7 @@ codex plugin add qualilab@qualilab
 gemini extensions install https://github.com/LuizPF42/QualiLab-plugin
 ```
 
-For Antigravity copy `plugins/qualilab` to `~/.gemini/config/plugins/qualilab`. See [Gemini Code Assist setup](README.md#gemini-code-assist-vs-code--jetbrains) for the server configuration.
+To install by hand in Antigravity, copy `plugins/qualilab` to `~/.gemini/config/plugins/qualilab`.
 
 ## Your project
 

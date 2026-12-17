@@ -46,7 +46,7 @@ As faixas que você marcou como sensíveis no QualiLab chegam ao modelo mascarad
 **dentro do servidor**, antes de qualquer busca, recorte ou contagem. A máscara preserva o
 comprimento do texto, então as posições continuam válidas. A árvore omite códigos de censura e
 as consultas omitem suas aplicações e definições. O retrato mostra contagens e omite os nomes dos códigos de censura.
-Notas e justificativas em trechos cobertos pela máscara são omitidas. Títulos, nomes de autores,
+Notas e justificativas de trechos que encostam na máscara são omitidas, e um subcódigo dentro de uma família de censura conta como censura mesmo sem a marcação. Títulos, nomes de autores,
 categorias e outros campos livres da exportação completa ainda podem conter dados sensíveis.
 Leia a prévia da cópia reduzida antes de compartilhar. Ela conserva o texto visível, os IDs
 e os nomes dos códigos analíticos. As propostas de codificação voltam como JSON para revisão
