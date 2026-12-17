@@ -167,6 +167,10 @@ Use o app de desktop em uma sessão com execução local ou o Codex no terminal.
 QualiLab precisa que o cliente encontre o comando `node`. Instale o [Node.js LTS](https://nodejs.org)
 se o cliente não fornecer esse runtime.
 
+> **Sol 6.2 Instantâneo no ChatGPT.** No teste com o QualiLab, esse modo não chamou a skill nem
+> as ferramentas MCP do plugin. Para consultar um projeto, saia do Instantâneo e tente um modo
+> com raciocínio, como Médio, em uma conversa com execução local.
+
 Em **Configurações → Modo desenvolvedor → Plugins → Adicionar marketplace de plugins**:
 
 - **Origem**: `LuizPF42/QualiLab-plugin`

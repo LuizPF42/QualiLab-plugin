@@ -9,6 +9,8 @@
    - **Gemini, en Google Antigravity**: escribe al agente `https://github.com/LuizPF42/QualiLab-plugin instala el plug-in`.
 3. Reinicia el cliente local. Pide “Enumera mis proyectos de QualiLab por carpeta. Abre Biblioteca.qualilab y cuenta los documentos, códigos y fragmentos distintos”. Espera **Biblioteca de bairro, 2 documentos, 1 código y 2 fragmentos**.
 
+> **Sol 6.2 Instantáneo en ChatGPT.** En las pruebas con QualiLab, este modo no llamó a la skill ni a las herramientas MCP del plugin. Para consultar un proyecto, sal del modo Instantáneo y prueba un modo con razonamiento, como Medio, en una conversación con ejecución local.
+
 ## Otros caminos
 
 En la app de Claude también puedes instalar desde el marketplace (`LuizPF42/QualiLab-plugin` en Plugins, luego `qualilab`): las actualizaciones llegan solas, pero necesita Node.js 18 o posterior. Usa la extensión o el plugin del marketplace, nunca los dos. Escribe los comandos con barra en Claude Code y los demás en la terminal. El cliente debe admitir MCP local.
