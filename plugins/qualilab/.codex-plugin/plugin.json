@@ -1,6 +1,6 @@
 {
   "name": "qualilab",
-  "description": "Leitura do corpus de um projeto QualiLab: documentos, codigos, trechos codificados e memos, com a censura do pesquisador preservada.",
+  "description": "Leitura do corpus de um projeto QualiLab: documentos, códigos, trechos codificados e memos, com a censura do pesquisador preservada.",
   "author": {
     "name": "Luiz Pimenta Filho"
   },
@@ -10,7 +10,7 @@
     "qualilab",
     "qda",
     "pesquisa qualitativa",
-    "analise qualitativa",
+    "análise qualitativa",
     "corpus"
   ],
   "requires_local_executor": true,
@@ -18,8 +18,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "QualiLab",
-    "shortDescription": "Le o corpus de um projeto QualiLab (so leitura)",
-    "longDescription": "Da ao modelo as mesmas ferramentas de leitura da tela MCP/RAG do QualiLab, sobre os arquivos .qualilab que voce deixar em Documentos/QualiLab ou na pasta anterior ~/QualiLab. Nenhuma ferramenta escreve: o arquivo do projeto nao e alterado. Faixas censuradas pelo pesquisador chegam mascaradas.",
+    "shortDescription": "Consulta um projeto do QualiLab (só leitura)",
+    "longDescription": "Dá ao assistente as mesmas ferramentas de leitura da tela Explorar com IA do QualiLab, sobre os arquivos .qualilab que você deixar em Documentos/QualiLab. Nenhuma ferramenta escreve: o arquivo do projeto não é alterado. Trechos censurados pelo pesquisador chegam cobertos.",
     "developerName": "Luiz Pimenta Filho",
     "category": "Productivity",
     "capabilities": [
@@ -27,11 +27,14 @@
     ],
     "websiteURL": "https://github.com/LuizPF42/QualiLab",
     "defaultPrompt": [
-      "Liste os projetos QualiLab disponiveis e abra o unico que houver",
-      "Que codigos existem neste projeto, e quais tem mais trechos?",
-      "Procure no corpus por um termo e me mostre os trechos com a fonte"
+      "Liste os meus projetos do QualiLab e pergunte qual abrir",
+      "Que códigos existem neste projeto, e quais têm mais trechos?",
+      "Procure um termo no corpus e me mostre os trechos com a fonte"
     ],
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png",
+    "brandColor": "#00427A",
     "screenshots": []
   },
-  "version": "1.6.2"
+  "version": "2.0.0"
 }

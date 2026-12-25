@@ -1,0 +1,129 @@
+{
+  "_meta": {
+    "id": "file-project",
+    "name": "Apresentação",
+    "mode": "individual",
+    "displayName": "QualiLab",
+    "restrict_ai": "none"
+  },
+  "documents": [
+    {
+      "id": "f2e55442-d941-5d51-8e30-54d38c0baea5",
+      "project_id": "file-project",
+      "name": "O que é o QualiLab",
+      "content": "O QualiLab é um software aberto, feito por acadêmicos para acadêmicos, e roda no navegador. Com ele você codifica textos, cria categorias e trabalha sozinho ou em equipe, com resultados que podem ser verificados. Este é o plugin do QualiLab: você o usa direto no seu aplicativo de IA, e ele preserva as censuras, como Fulana de Tal.",
+      "created_at": "2026-12-25T12:00:00.000Z"
+    }
+  ],
+  "categories": [],
+  "doc_values": [],
+  "codes": [
+    {
+      "id": "a1585c56-8eff-5b8e-9cd4-2efcda24c4fd",
+      "project_id": "file-project",
+      "name": "Software aberto",
+      "parent_id": null,
+      "depth": 0,
+      "position": 0,
+      "hue": 0,
+      "hue_deg": null,
+      "sat": null,
+      "is_redaction": false,
+      "created_at": "2026-12-25T12:00:00.000Z"
+    },
+    {
+      "id": "7e5aacfa-71fe-528f-888a-6a9b3177a941",
+      "project_id": "file-project",
+      "name": "Roda no navegador",
+      "parent_id": null,
+      "depth": 0,
+      "position": 1,
+      "hue": 3,
+      "hue_deg": null,
+      "sat": null,
+      "is_redaction": false,
+      "created_at": "2026-12-25T12:00:00.000Z"
+    },
+    {
+      "id": "839f9437-8b5c-547e-8b60-dd7bd3689c01",
+      "project_id": "file-project",
+      "name": "Análise qualitativa",
+      "parent_id": null,
+      "depth": 0,
+      "position": 2,
+      "hue": 5,
+      "hue_deg": null,
+      "sat": null,
+      "is_redaction": false,
+      "created_at": "2026-12-25T12:00:00.000Z"
+    },
+    {
+      "id": "6419413d-1030-563c-88f3-9723bf3d35ee",
+      "project_id": "file-project",
+      "name": "Censura",
+      "parent_id": null,
+      "depth": 0,
+      "position": 3,
+      "hue": 0,
+      "hue_deg": -2,
+      "sat": null,
+      "is_redaction": true,
+      "created_at": "2026-12-25T12:00:00.000Z"
+    }
+  ],
+  "codings": [
+    {
+      "id": "29cfe799-9d63-5de3-9f48-a11f1cbadf32",
+      "project_id": "file-project",
+      "document_id": "f2e55442-d941-5d51-8e30-54d38c0baea5",
+      "code_id": "a1585c56-8eff-5b8e-9cd4-2efcda24c4fd",
+      "span_start": 16,
+      "span_end": 31,
+      "quote": "software aberto",
+      "layer": "individual",
+      "created_by": null,
+      "author_name": "QualiLab",
+      "created_at": "2026-12-25T12:00:00.000Z"
+    },
+    {
+      "id": "518a1c01-546f-534a-9caf-519bd1bbbbee",
+      "project_id": "file-project",
+      "document_id": "f2e55442-d941-5d51-8e30-54d38c0baea5",
+      "code_id": "7e5aacfa-71fe-528f-888a-6a9b3177a941",
+      "span_start": 73,
+      "span_end": 90,
+      "quote": "roda no navegador",
+      "layer": "individual",
+      "created_by": null,
+      "author_name": "QualiLab",
+      "created_at": "2026-12-25T12:00:00.000Z"
+    },
+    {
+      "id": "a9ec22f8-4a2c-5f9a-b84b-671f491b4ace",
+      "project_id": "file-project",
+      "document_id": "f2e55442-d941-5d51-8e30-54d38c0baea5",
+      "code_id": "839f9437-8b5c-547e-8b60-dd7bd3689c01",
+      "span_start": 105,
+      "span_end": 169,
+      "quote": "codifica textos, cria categorias e trabalha sozinho ou em equipe",
+      "layer": "individual",
+      "created_by": null,
+      "author_name": "QualiLab",
+      "created_at": "2026-12-25T12:00:00.000Z"
+    },
+    {
+      "id": "00606177-dd57-5b5d-a137-3455b7e5164b",
+      "project_id": "file-project",
+      "document_id": "f2e55442-d941-5d51-8e30-54d38c0baea5",
+      "code_id": "6419413d-1030-563c-88f3-9723bf3d35ee",
+      "span_start": 318,
+      "span_end": 331,
+      "quote": "Fulana de Tal",
+      "layer": "individual",
+      "created_by": null,
+      "author_name": "QualiLab",
+      "created_at": "2026-12-25T12:00:00.000Z"
+    }
+  ],
+  "memos": []
+}

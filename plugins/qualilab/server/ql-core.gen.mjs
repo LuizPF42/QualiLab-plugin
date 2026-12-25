@@ -224,10 +224,11 @@ function findMatches(text, query, opts, cap){
    3 inserted chars exposed 3 chars of the censored name). There is no way to know where the
    censored text went, so every consumer FAILS CLOSED: the whole document is masked. Loud and
    over-masking, which is the recoverable failure mode — the researcher sees it and re-anchors;
-   the alternative leaks silently. A redaction coding with an INVALID span but a non-empty
-   quote counts as broken too: today it silently contributes no range at all, which leaves its
-   target visible. Empty quote with a collapsed span is legitimate (remapSpans clamps a fully
-   deleted region to zero length) and is NOT flagged.
+   the alternative leaks silently. A redaction coding with an INVALID span counts as broken too,
+   WITH OR WITHOUT a quote (dec/2026; without one it used to pass): it contributes no range at
+   all, which would leave its target visible with nobody told. Two states without a quote are fine:
+   a VALID span (it masks; only the check against the text is missing) and an empty quote on a
+   collapsed span, which is what remapSpans leaves when an edit deletes exactly the censored text.
    Consumers: maskRedactedContent (below), redactionRanges and maskQuoteSpans (transparency),
    and through them the MCP tools (this helper is extracted by gen_core.py). */
 function brokenRedactionAnchor(content, codings, maskedCodeIds){
@@ -235,10 +236,10 @@ function brokenRedactionAnchor(content, codings, maskedCodeIds){
   if(typeof content !== 'string') return true;
   return (codings||[]).some(c=>{
     if(!maskedCodeIds.has(c.code_id)) return false;
-    const q = typeof c.quote === 'string' ? c.quote : '';
-    if(!q) return false;
-    if(!(c.span_start>=0 && c.span_end>c.span_start && c.span_end<=content.length)) return true;
-    return content.slice(c.span_start, c.span_end) !== q;
+    const s = c.span_start, e = c.span_end, q = c.quote;
+    if(!(Number.isInteger(s) && Number.isInteger(e) && s>=0 && e>=s && e<=content.length)) return true;
+    if(e === s) return q !== '';
+    return !!q && content.slice(s, e) !== q;
   });
 }
 /* Label used by the fail-closed branch of the prose masks. One constant, not a literal in each
@@ -324,8 +325,8 @@ function memosForModel(memos, codes, allCodings, docs){
     };
     touches = (id)=>{
       const c = codingById[id];
-      if(!c || !(c.span_end > c.span_start)) return false;
-      return rangesTouch(rangesFor(c.document_id), c.span_start, c.span_end);
+      if(!c) return false;
+      return withholdCodingNote(c, docById[c.document_id]?.content || '', rangesFor(c.document_id));
     };
   }
   const sobre = m => memoOnRedaction(m, red, id=>codingById[id]?.code_id, touches);
@@ -363,7 +364,7 @@ const AUTHOR_LABELS = { 'anonimo': 'anônimo', 'anônimo': 'anônimo', 'Planilha
 function authorLabel(n){
   const s = (n==null ? '' : String(n)).trim();
   if(!s) return AUTHOR_LABELS[AUTHOR_ANON];
-  return AUTHOR_LABELS[s] || s;
+  return Object.hasOwn(AUTHOR_LABELS, s) ? AUTHOR_LABELS[s] : s;   // hasOwn: a person may sign with any word, "constructor" included
 }
 
 /* S05 — SUBIR A HIERARQUIA SEM RISCO DE NÃO TERMINAR. A FK de `codes.parent_id` garante que o
@@ -382,6 +383,24 @@ function ancestorsOf(id, getParent){
   let p = getParent(id);
   while(p && !visto.has(p) && out.length < ANCESTOR_MAX_DEPTH){ out.push(p); visto.add(p); p = getParent(p); }
   return out;
+}
+
+/* THE ROWS OF ONE DOCUMENT, out of a list of the whole project (codings or answers). A screen that asks
+   document by document used to walk the whole list for each one: 300 documents and 12 thousand codings
+   are 3.6 million comparisons in every change of the list, and four categories multiply that. The list is
+   indexed once and the index is kept while it is the SAME array with the SAME length (the lists of the app
+   are replaced, never edited in place; the length catches a push, the lesson of maskQuoteDocFacts). It
+   remembers WHICH rows belong to the document, which does not change, and never what they say: every row
+   is read live. Same rows, same order as `rows.filter(r=>r.document_id===docId)`. */
+function rowsOfDoc(rows, docId){
+  const list = rows || [], memo = rowsOfDoc.memo || (rowsOfDoc.memo = new WeakMap());
+  let m = memo.get(list);
+  if(!m || m.n !== list.length){
+    m = { n:list.length, by:new Map() };
+    for(const r of list){ const l = m.by.get(r.document_id); if(l) l.push(r); else m.by.set(r.document_id, [r]); }
+    memo.set(list, m);
+  }
+  return m.by.get(docId) || [];
 }
 
 /* contagem por código AGREGADA na família: cada codificação conta no próprio código e sobe a
@@ -591,7 +610,7 @@ function catValueKey(kind, v){
    faixa/posição: redactionRanges (faixas mescladas, de TODAS as camadas — nunca vaza) + maskSlice
    (recorta [start,end) trocando só a sobreposição). */
 function redactionRanges(allC, redactionCodeIds, docId, content){
-  const doDoc = allC.filter(c=>c.document_id===docId && redactionCodeIds.has(c.code_id));
+  const doDoc = rowsOfDoc(allC, docId).filter(c=>redactionCodeIds.has(c.code_id));
   if(!doDoc.length) return [];
   // Fail closed (finding 1 of the 1.4.21 adversarial review): a redaction whose quote no longer
   // matches content.slice(span) has an unreliable anchor — the ranges below would mask the wrong
@@ -613,13 +632,22 @@ function redactionRanges(allC, redactionCodeIds, docId, content){
 function redactionSubtreeIds(codes){
   return codeSubtreeIds((codes || []).filter(c=>c && c.is_redaction).map(c=>c.id), codes);
 }
+
+function rangesTouch(ranges, s, e){
+  return (ranges || []).some(([rs, re])=> rs < e && s < re);
+}
+
 /* Does [s, e) TOUCH a redacted range? The analytic note of a piece that touches one stays out of the
    same outputs and of what goes to a model (memosForModel): the quote shows the mask where the name
    was, and a note beside it naming the person undoes it (dec/2026; the W3C and the AI panels used to
    drop the note only when the redaction COVERED the piece, and the ATI never dropped it). A broken
    anchor makes redactionRanges close the whole document, so every note of that document stays out. */
-function rangesTouch(ranges, s, e){
-  return (ranges || []).some(([rs, re])=> rs < e && s < re);
+// Uma nota pode identificar a pessoa mesmo quando a citação perdeu a âncora.
+function withholdCodingNote(coding, content, ranges){
+  if(!ranges.length) return false;
+  const { span_start:s, span_end:e, quote } = coding;
+  return !Number.isInteger(s) || !Number.isInteger(e) || s<0 || e<=s || e>content.length ||
+    rangesTouch(ranges, s, e) || (quote != null && quote !== '' && quote !== content.slice(s, e));
 }
 
 /* ===== Filtro de CODIGO dos leitores (set/2026) — o irmao do "Ver:" =====
@@ -646,6 +674,77 @@ function codeSubtreeIds(codeIds, codes){
     (codes||[]).forEach(c=>{ if(c.parent_id && ids.has(c.parent_id) && !ids.has(c.id)){ ids.add(c.id); added = true; } });
   }
   return ids;
+}
+
+/* THE IDS OF A FILE ARE TEXT, AND NEVER A NAME EVERY OBJECT HAS (dec/2026). Opening a .qualilab keeps the ids it
+   carries (importing gives new ones), and the screens use them as keys of plain objects: an id such as "constructor"
+   reaches what all the objects of the page share. Refused here, at the one function every door reads through (open,
+   take a newer copy, import), so nothing downstream has to remember it. A list is refused too: used as a key it turns
+   into the text inside it. A number stays accepted: as a key it is only digits. */
+function badProjectId(db){                    // -> the name of the first field with such an id, or null
+  const bad = v=> v!=null && typeof v!=='number' && (typeof v!=='string' || v in Object.prototype);
+  for(const rows of Object.values(db||{})){
+    if(!Array.isArray(rows)) continue;
+    for(const row of rows) for(const k of Object.keys(row||{}))
+      if((k==='id' || k.endsWith('_id') || k.endsWith('_by')) && bad(row[k])) return k;
+  }
+  return null;
+}
+
+const COMBINING_MARK = /\p{M}/u;
+function buildMatchIndex(content){
+  const map = []; const parts = []; let lastSpace = false;
+  const n = content.length; let i = 0;
+  while(i < n){
+    const c = content[i]; const code = c.charCodeAt(0);
+    if(code < 128 && !(i+1 < n && COMBINING_MARK.test(content[i+1]))){ // caminho rapido ASCII (base ASCII + marca combinante cai no cluster p/ normalizar NFC — issue #21)
+      if(code===32||code===9||code===10||code===13||code===12||code===11){
+        if(!lastSpace){ parts.push(' '); map.push(i); lastSpace = true; }
+      } else { parts.push(code>=65&&code<=90 ? c.toLowerCase() : c); map.push(i); lastSpace = false; }
+      i++; continue;
+    }
+    let j = i + 1;
+    while(j < n && COMBINING_MARK.test(content[j])) j++;   // agrupa base + marcas combinantes
+    const cluster = content.slice(i, j).normalize('NFC');
+    if(/^\s+$/.test(cluster)){
+      if(!lastSpace){ parts.push(' '); map.push(i); lastSpace = true; }
+    } else {
+      const lc = cluster.toLowerCase();
+      for(let k=0;k<lc.length;k++){ parts.push(lc[k]); map.push(i); } // por unidade UTF-16
+      lastSpace = false;
+    }
+    i = j;
+  }
+  map.push(content.length); // sentinela: offset logo apos o ultimo caractere
+  return { norm: parts.join(''), map };
+}
+function normQuery(s){ return (s||'').normalize('NFC').replace(/\s+/g,' ').trim().toLowerCase(); }
+
+/* Variantes do trecho buscado: como veio + com a MESMA dehifenizacao do reflow. Selecao feita
+   na camada de texto do PDF atravessa quebras de linha CRUAS ("do Esta- do brasileiro"), mas o
+   content foi dehifenizado pelo reflow ("do Estado brasileiro") -> o match exato falhava e caia
+   no fallback aproximado (que truncava — bug real). Regras espelham _reflowJoinHyphen (apos o
+   normQuery o separador ja virou um unico espaco): minuscula depois do hifen = quebra de palavra
+   (une SEM hifen); senao mantem o hifen e une sem espaco (composto tipo "Sul- Americano"). */
+function _quoteVariants(name){
+  // dehifeniza na string CRUA (antes do normQuery): a regra minuscula-vs-maiuscula do
+  // _reflowJoinHyphen depende da CAIXA, que o normQuery apaga ("Sul- Americano" composto
+  // viraria quebra de palavra se decidido depois do lowercase)
+  const raw = String(name||'');
+  const v = raw.replace(/(\p{L})-\s+(\p{Ll})/gu, '$1$2').replace(/(\p{L})-\s+(\p{L})/gu, '$1-$2');
+  const q0 = normQuery(raw), q1 = normQuery(v);
+  return q1 === q0 ? [q0] : [q0, q1];
+}
+
+/* The pieces of a quote that must all be found: an ellipsis ("...", "…", "[...]", "(...)") splits
+   it, and so do the masks when `masks` is set (the stored document has the text, not the label). */
+const QUOTE_ELLIPSIS = /\s*(?:\[\s*(?:\.\.\.|\u2026)\s*\]|\(\s*(?:\.\.\.|\u2026)\s*\)|\.\.\.|\u2026)\s*/;
+const QUOTE_MASKS = /\s*(?:\[trecho censurado\]|\[censurado\]|\[trecho de OCR omitido\]|\u2588+)\s*/;
+function quotePieces(q, masks){
+  let parts = String(q).split(QUOTE_ELLIPSIS);
+  if(masks) parts = parts.flatMap(p=> p.split(QUOTE_MASKS));
+  return parts.map(p=> p.replace(/^[\s.,;:!?'"\u2018\u2019\u201c\u201d-]+|[\s.,;:!?'"\u2018\u2019\u201c\u201d-]+$/g, ''))
+    .filter(p=> p.length >= 3);
 }
 
 // Uma única execução isolada por busca. Os dados entram por mensagem, nunca no código.
@@ -706,8 +805,8 @@ function qlAnalysisTools(){
       {...scope,category_id:str,layer:QL_LAYER_PARAM,...page},['code_id','category_id']),
     tool('code_cooccurrence','Conta pares de aplicações de dois códigos diferentes com sobreposição de texto no mesmo documento. Uma ponta que termina onde a outra começa não se sobrepõe. Retorna exemplos paginados e total de documentos. Não confunda coocorrência com relação teórica.',
       {code_id:str,other_code_id:str,layer:QL_LAYER_PARAM,document_ids:ids,...page},['code_id','other_code_id']),
-    tool('verify_quotes','Confira até 100 citações contra o texto mascarado de uma versão de get_project. Use os intervalos UTF-16 [início,fim) devolvidos pelas ferramentas. Só verified confirma igualdade literal. masked protege uma faixa, unanchored indica intervalo inválido e mismatch indica divergência.',
-      {project_version:str,quotes:batch({},[])},['project_version','quotes']),
+    tool('verify_quotes','Confira até 100 citações contra o texto mascarado de uma versão de get_project, antes de entregá-las. Cada item tem uma de duas formas. Com document_id, span_start e span_end (intervalos UTF-16 [início,fim) devolvidos pelas ferramentas): só verified confirma igualdade literal; masked protege uma faixa, unanchored indica intervalo inválido e mismatch indica divergência. Só com quote, e com document_id quando a resposta atribui a citação a um documento: o texto é procurado sem diferença de caixa, espaços e aspas tipográficas, e reticências separam pedaços; found traz onde está, other_document diz que está em outro documento (found_in), not_found que não está no texto visível, masked que toca uma faixa protegida.',
+      {project_version:str,quotes:{type:'array',items:{type:'object',properties:{document_id:str,span_start:num,span_end:num,quote:str},required:['quote']}}},['project_version','quotes']),
     tool('propose_codings','Prepara propostas revisáveis, sem gravar. Passe a versão de get_project e até 100 citações exatas com código folha, posições UTF-16 e justificativa. Entregue somente bundle como JSON para revisão no QualiLab. Informe as rejeições, sem afirmar que o projeto foi modificado.',
       {project_version:str,proposals:batch({code_id:str,reason:str},['code_id','reason'])},['project_version','proposals']),
     tool('intercoder_summary','Prepara a revisão em equipe por código e documento. Distingue aplicações de Concordo, Discordo, trechos individuais sem revisão explícita e trechos ainda sem gabarito correspondente. Silêncio não é concordância. Estes números não estimam confiabilidade entre codificadores.',
@@ -725,23 +824,71 @@ function qlFailure(error,hint='Confira os identificadores e a versão em get_pro
 
 // Versão para detectar edições, não para autenticar o arquivo. Independe da ordem de exportação.
 // Usa a mesma impressão do índice de vocabulário sobre o texto já mascarado.
-function qlProjectVersion(docs,codes,maskedOf){
+function qlProjectVersion(docs,codes,maskedOf,redIds){
   const entries=docs.map(d=>JSON.stringify([d.id,semDocFp({content:maskedOf(d.id)})])).sort();
-  const ids=new Set(codes.filter(c=>!c.is_redaction).map(c=>c.id));
-  const schema=codes.filter(c=>ids.has(c.id)).map(c=>JSON.stringify([c.id,c.name,ids.has(c.parent_id)?c.parent_id:null])).sort();
+  const visible=codes.filter(c=>!redIds.has(c.id));
+  const ids=new Set(visible.map(c=>c.id));
+  const schema=visible.map(c=>JSON.stringify([c.id,c.name,ids.has(c.parent_id)?c.parent_id:null])).sort();
   return 'ql1-'+semDocFp({content:JSON.stringify([entries,schema])});
 }
 
 function qlCheckBatch(a,proposing,env){
-  const {version,docById,maskedOf,pageOf,kidsOf,analyticCodings,isCode}=env;
+  const {version,docById,maskedOf,pageOf,kidsOf,analyticCodings,isCode}=env;   // env.docs: the visible documents
   if(a.project_version!==version()) return qlFailure('versão ausente ou diferente','Reabra o projeto, chame get_project e confira novamente os trechos.');
   const rows=proposing?a.proposals:a.quotes;
   if(!Array.isArray(rows)||!rows.length||rows.length>100) return qlFailure('lote inválido','Envie de 1 a 100 itens por vez.');
   const key=x=>JSON.stringify([x.document_id,x.code_id,x.span_start,x.span_end]);
   const seen=new Set(proposing?analyticCodings.map(key):[]);
   const proposals=[], rejected=[], items=[];
+  /* BY TEXT ALONE (dec/2026, package 1.6.4). An answer in prose rarely keeps the span; what it has is
+     the quote and, often, the document it names. An item with no span_start/span_end is located in
+     the MASKED text (what the tools served): the same leniency as the app's check of prose answers
+     (quotePieces splits on an ellipsis; case, spaces and typographic quotes do not count) and a
+     position back in the masked text, so a hit can be read with get_document_content. A quote that
+     only exists in the hidden text is not found, by construction. With document_id, the answer is
+     about THAT document: elsewhere is other_document, with where. */
+  const fold1=s=>s.replace(/[\u2018\u2019\u02bc\u0060\u00b4]/g,"'").replace(/[\u201c\u201d\u00ab\u00bb\u201e]/g,'"').replace(/[\u2013\u2014\u2212]/g,'-');
+  const idxCache=new Map();
+  const indexOf=docId=>{ if(!idxCache.has(docId)){ const ix=buildMatchIndex(maskedOf(docId)); idxCache.set(docId,{norm:fold1(ix.norm),map:ix.map}); } return idxCache.get(docId); };
+  const locateIn=(docId,pieces)=>{
+    const ix=indexOf(docId); let from=0, start=-1, end=-1;
+    for(const p of pieces){
+      let at=-1, len=0;
+      for(const v of _quoteVariants(p).map(fold1)){ const i=ix.norm.indexOf(v,from); if(i>=0&&(at<0||i<at)){ at=i; len=v.length; } }
+      if(at<0) return null;
+      if(start<0) start=ix.map[at];
+      end=ix.map[at+len]; from=at+len;
+    }
+    return {start,end};
+  };
+  /* The span covers the quote AS GIVEN when the text has it: quotePieces drops punctuation at the
+     ends (so "... apavora." is found as "... apavora"), and the span stopped before the period. Then
+     the strict form, run with that span and the same quote, said mismatch: an Antigravity model
+     re-checked that way, got mismatch twice and only reached verified by adding 1 to the end
+     (dec/2026). Punctuation that the quote has at an edge and the text has right there joins it. */
+  const EDGE=/[.,;:!?'"\u2018\u2019\u201c\u201d\u00ab\u00bb\u2013\u2014-]+/;
+  const byText=(quote,id)=>{
+    const pieces=quotePieces(String(quote||''),false);
+    const q=String(quote||'').trim();
+    const lead=(q.match(new RegExp('^'+EDGE.source))||[''])[0], tail=(q.match(new RegExp(EDGE.source+'$'))||[''])[0];
+    if(id!=null&&!(typeof id==='string'&&Object.hasOwn(docById,id))) return {status:'unknown_document'};
+    if(!pieces.length) return {status:'not_found'};
+    const hit=(docId,w)=>{
+      const text=maskedOf(docId); let s=w.start, e=w.end;
+      for(const ch of tail){ if(e<text.length&&fold1(text[e])===fold1(ch)) e++; else break; }
+      for(let i=lead.length-1;i>=0;i--){ if(s>0&&fold1(text[s-1])===fold1(lead[i])) s--; else break; }
+      const page=pageOf(docId,s);
+      return {status:text.slice(s,e).includes('█')?'masked':'found',document_id:docId,span_start:s,span_end:e,...(page!=null?{page}:{})}; };
+    if(id!=null){ const w=locateIn(id,pieces); if(w) return hit(id,w); }
+    const found=[];
+    for(const d of env.docs){ if(d.id===id) continue; const w=locateIn(d.id,pieces); if(w){ found.push([d.id,w]); if(found.length>=5) break; } }
+    if(!found.length) return {status:'not_found'};
+    if(id!=null) return {status:'other_document',found_in:found.map(([d])=>d)};
+    return {...hit(found[0][0],found[0][1]),...(found.length>1?{also_in:found.slice(1).map(([d])=>d)}:{})};
+  };
   rows.forEach((x,index)=>{
     const {document_id:id,span_start:s,span_end:e,quote,code_id,reason}=x||{};
+    if(!proposing && s==null && e==null){ items.push({index,...byText(quote,id)}); return; }
     const text=typeof id==='string' && Object.hasOwn(docById,id)?maskedOf(id):'';
     const boundary=i=>!(i>0 && i<text.length && /[\uD800-\uDBFF]/.test(text[i-1]) && /[\uDC00-\uDFFF]/.test(text[i]));
     const valid=Number.isInteger(s)&&Number.isInteger(e)&&s>=0&&e>s&&e<=text.length&&boundary(s)&&boundary(e);
@@ -990,7 +1137,7 @@ Concordo e Discordo: num projeto coletivo, cada codificador revisa os trechos do
 
 Conduta, sem exceção:
 1. Chame get_project antes de qualquer outra coisa.
-2. Nunca cite um trecho que você não recebeu de uma ferramenta nesta conversa. Se precisa do texto, peça o texto. Não reconstrua de memória e não parafraseie citação.
+2. Nunca cite um trecho que você não recebeu de uma ferramenta nesta conversa. Se precisa do texto, peça o texto. Não reconstrua de memória e não parafraseie citação. Antes de entregar uma resposta com citações, confira-as com verify_quotes: basta o texto de cada uma e, se você a atribui a um documento, o id dele.
 3. Ao afirmar algo sobre codificação, diga em que camada e de que codificador ela vem.
 4. Faixas de █ são conteúdo censurado de propósito pelo pesquisador (nomes, dados identificáveis). São recorte deliberado, não lacuna do corpus e não falha de extração: não tente inferir o que está sob a máscara, não conte como dado ausente e não conclua que "o corpus não menciona" a partir delas. Elas preservam o comprimento do texto original, então os offsets continuam válidos.
 5. Você lê janelas, não documentos inteiros. Se sua conclusão vale só para o que leu, diga isso. Quando um retorno traz next_offset ou next_start diferente de nulo, há mais material: ou continue lendo, ou declare que parou.
@@ -1304,7 +1451,7 @@ function makeQlToolRunner(ctx){
     if(cache) fullVocabulary=terms;
     return terms;
   }
-  const version=()=>fingerprint ||= qlProjectVersion(docs,codes,maskedOf);
+  const version=()=>fingerprint ||= qlProjectVersion(docs,codes,maskedOf,redIds);
   const env={ctx,docs,codes,cats:cats||[],analyticCodings,codeById,docById,maskedOf,subtree,codingHasFinal,isCode,
     version,vocabulary,anchored,kidsOf,allValues,valueHasFinal,pageOf,dissentVivo,dissentOf,dissentLida,agg,direct,
     pathOf,memoOf,sobrepoe,codingById};
@@ -1361,7 +1508,7 @@ function makeQlToolRunner(ctx){
           name: project?.name || '(sem nome)', project_version:version(),
           mode: projectMode === 'individual' ? 'individual' : 'collective',
           coders: (coders||[]).map(x=>x.name||x).filter(Boolean),
-          layers_present: [...new Set(allCodings.map(c=>c.layer||'individual'))],
+          layers_present: [...new Set(analyticCodings.map(c=>c.layer||'individual'))],
           counts: { documents: docs.length, codes: codes.filter(c=>!redIds.has(c.id)).length,
             codings: analyticCodings.length, corpus_chars: docs.reduce((s,d)=>s+(d.content||'').length, 0) },
           review: { agreements: analyticCodings.filter(c=>codingSource(c)===CODING_SOURCES.AGREEMENT).length,
@@ -1395,7 +1542,7 @@ function makeQlToolRunner(ctx){
             // A value that matches nothing is usually a spelling the category does not store ("true"
             // for "Sim", an ISO date for DD/MM/AAAA). Name the values it does hold, or the empty page
             // reads as "no document has this".
-            const docsCom = {};
+            const docsCom = Object.create(null);   // keyed by what the person answered
             vals.forEach(v=>qlCatParts(cat.kind, v.value).forEach(p=>{ (docsCom[p] = docsCom[p] || new Set()).add(v.document_id); }));
             const vistos = Object.keys(docsCom).sort((x,y)=>docsCom[y].size-docsCom[x].size || x.localeCompare(y));
             const camada = isAuto(a.layer) ? '' : ` na camada ${a.layer}`;
@@ -1433,7 +1580,7 @@ function makeQlToolRunner(ctx){
           if(pgs!=null) row.pages = pgs;
           if(!saude.ok) row.extraction_warning = saude.flags.join(' · ');
           if(a.include_values){
-            row.values = qlLayer((allValues||[]).filter(v=>v.document_id===d.id), a.layer, valueHasFinal)
+            row.values = qlLayer(rowsOfDoc(allValues, d.id), a.layer, valueHasFinal)
               .map(v=>({ category:(cats||[]).find(c=>c.id===v.category_id)?.name || '(categoria removida)',
                 value:v.value, layer:v.layer||'individual', author:authorLabel(v.author_name) }));
           }
@@ -1699,4 +1846,4 @@ function makeQlToolRunner(ctx){
   return { run };
 }
 
-export { QL_PREAMBLE, QL_TOOLS, QL_LIMIT_DEF, QL_LIMIT_MAX, QL_WINDOW_DEF, QL_WINDOW_MAX, QL_SEARCH_PER_DOC, QL_SEARCH_TOTAL, makeQlToolRunner, unpackPdfIndex, qlArgsError, findMatches, maskRedactedContent, brokenRedactionAnchor, REDACTION_DESYNC_LABEL, REDACTED_LABEL, ancestorsOf, aggCounts, groupCodingSpans, extractionHealth, isUnreadableAt, coderKey, CODING_SOURCES, codingSource, pageOfOffset, CAT_MULTI_SEP, catValueKey };
+export { QL_PREAMBLE, QL_TOOLS, QL_LIMIT_DEF, QL_LIMIT_MAX, QL_WINDOW_DEF, QL_WINDOW_MAX, QL_SEARCH_PER_DOC, QL_SEARCH_TOTAL, makeQlToolRunner, unpackPdfIndex, badProjectId, qlArgsError, findMatches, maskRedactedContent, brokenRedactionAnchor, REDACTION_DESYNC_LABEL, redactionSubtreeIds, REDACTED_LABEL, ancestorsOf, aggCounts, groupCodingSpans, extractionHealth, isUnreadableAt, coderKey, CODING_SOURCES, codingSource, pageOfOffset, CAT_MULTI_SEP, catValueKey };

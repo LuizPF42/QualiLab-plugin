@@ -72,10 +72,14 @@ chamadas. Se o pesquisador não sabe o que pedir, aponte `/qualilab` a ele.
   `list_links` mostra relações declaradas por quem fez a pesquisa.
 - Use `audit_codebook`, `activity_summary` e `intercoder_summary` para preparar a revisão.
   Silêncio não é concordância. Diferencie o gabarito do trabalho individual.
-- Verifique citações com `verify_quotes`, a `project_version` de `get_project` e os intervalos
-  UTF-16 das ferramentas. Só `verified` confirma igualdade. Não complete lacunas.
+- Antes de entregar uma resposta com citações, confira-as com `verify_quotes` e a
+  `project_version` de `get_project`. Basta o texto de cada citação e, se você a atribui a um
+  documento, o id dele: `found` diz onde está, `other_document` que está em outro documento,
+  `not_found` que não está. Com os intervalos UTF-16 das ferramentas, só `verified` confirma
+  igualdade. Não complete lacunas.
 - Só a pedido, envie até 100 sugestões a `propose_codings`. Informe as rejeições. Entregue o
-  objeto `bundle` como JSON para revisão em **exportar → Usar no meu assistente** no original.
+  objeto `bundle` como JSON para revisão em **Explorar com IA ▸ Usar no meu assistente** no original
+  (versão 2.0.0 do aplicativo ou mais nova).
   Nunca grave o projeto. A pessoa decide o que aceitar.
 
 ## O retrato é do momento da exportação

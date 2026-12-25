@@ -32,14 +32,14 @@
 //
 // SÓ LEITURA: nenhum tool escreve; o arquivo é lido ao abrir, sem recarga a quente.
 
-import { accessSync, constants, readFileSync, statSync, lstatSync } from "node:fs";
+import { accessSync, closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { lerZip } from "./zip.mjs";
-import { QL_PREAMBLE, QL_TOOLS, makeQlToolRunner, unpackPdfIndex, qlArgsError } from "./ql-core.gen.mjs";
+import { QL_PREAMBLE, QL_TOOLS, makeQlToolRunner, unpackPdfIndex, qlArgsError, redactionSubtreeIds, badProjectId } from "./ql-core.gen.mjs";
 import { catalogo, pastasPadrao } from "./pastas.mjs";
 
-const VERSAO = "1.6.2";
+const VERSAO = "2.0.0";
 
 /* ------------------------------------------------------------------------------------------
  * As TRÊS diferenças deliberadas em relação à porta A — e só elas (documentadas no README):
@@ -81,9 +81,8 @@ const TOOLS_PASTA = [
 // ---------------------------------------------------------------------------------------------
 // carga do .qualilab (JSON plano ou zip com project.json + pdfindex/)
 // ---------------------------------------------------------------------------------------------
-function carregaQualilab(caminho) {
-  const bruto = readFileSync(caminho);
-  const pdfIdx = {};
+function carregaQualilab(bruto) {
+  const pdfIdx = Object.create(null);
   let db;
   if (bruto[0] === 0x50 && bruto[1] === 0x4b) { // "PK"
     // only what this server uses: the PDFs stay in the archive, unread
@@ -111,13 +110,14 @@ function carregaQualilab(caminho) {
   }
   if (db.documents.some(d => !d || typeof d.id !== "string" || typeof d.content !== "string"))
     throw new Error("documento inválido");
+  if (badProjectId(db)) throw new Error("identificador inválido no campo " + badProjectId(db));
   return { db, pdfIdx };
 }
 
 function montaContexto(db, pdfIdx) {
   const meta = db._meta || {};
   const autores = [];
-  const privados = new Set(db.codes.filter(c => c.is_redaction).map(c => c.id));
+  const privados = redactionSubtreeIds(db.codes);
   for (const c of db.codings) {
     if (privados.has(c.code_id)) continue;
     const n = c.author_name;
@@ -193,18 +193,21 @@ if (doctor) {
 // O backup automático do rascunho local guarda a mesma decisão na raiz.
 const declaraSemIa = db => db._meta?.restrict_ai === "all" || db.restrict_ai === "all";
 const RECUSA_HINT = "o pesquisador desativou os recursos de IA neste projeto, e o arquivo carrega essa" +
-  " decisão. Não contorne: diga isso a ele. Se a decisão mudou, ele reativa em Projeto → Recursos de IA," +
-  " dentro do QualiLab, e exporta o .qualilab de novo.";
+  " decisão. Não contorne: diga isso a ele. Se a decisão mudou, ele ativa os Recursos de IA no selo IA, no" +
+  " alto da tela do QualiLab (até a versão 1.4, em Projeto), e exporta o .qualilab de novo.";
 const recusaSemIa = nomeArq => ({ error: `o projeto ${nomeArq} declara não usar IA`, hint: RECUSA_HINT });
 
 let sessao = null;
 let recusaBoot = null; // Fixa apenas no modo arquivo único.
 let escolhaExplicita = false;
 
-function assinatura(path, pasta) {
+function assinatura(s) {
+  return s.isFile() ? [s.dev, s.ino, s.size, s.ctimeNs, s.mtimeNs].join(":") : null;
+}
+
+function assinaturaDoCaminho(path, pasta) {
   try {
-    const s = (pasta ? lstatSync : statSync)(path, { bigint: true });
-    return s.isFile() ? [s.dev, s.ino, s.size, s.ctimeNs, s.mtimeNs].join(":") : null;
+    return assinatura((pasta ? lstatSync : statSync)(path, { bigint: true }));
   } catch { return null; }
 }
 const desatualizado = () => ({ error: "Arquivo alterado ou indisponível. Leitura suspensa.",
@@ -213,10 +216,23 @@ const desatualizado = () => ({ error: "Arquivo alterado ou indisponível. Leitur
 function abreProjeto({ file, pasta }) {
   try {
     const path = pasta ? join(pasta.dir, file) : resolve(alvo);
-    const stamp = assinatura(path, pasta);
+    const stamp = assinaturaDoCaminho(path, pasta);
     if (!stamp) throw new Error("arquivo indisponível");
-    const { db, pdfIdx } = carregaQualilab(path);
-    const vigente = () => assinatura(path, pasta) === stamp;
+    const vigente = () => assinaturaDoCaminho(path, pasta) === stamp;
+    // Confira o arquivo aberto antes de ler. O nome da lista pode ter mudado entre a consulta e o open.
+    const flags = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0) |
+      (pasta ? (constants.O_NOFOLLOW ?? 0) : 0);
+    const fd = openSync(path, flags);
+    let bruto;
+    try {
+      const assinaturaAberta = () => assinatura(fstatSync(fd, { bigint: true }));
+      if (assinaturaAberta() !== stamp || !vigente()) return desatualizado();
+      bruto = readFileSync(fd);
+      if (assinaturaAberta() !== stamp) return desatualizado();
+    } finally {
+      closeSync(fd);
+    }
+    const { db, pdfIdx } = carregaQualilab(bruto);
     if (!vigente()) return desatualizado();
     if (declaraSemIa(db)) return recusaSemIa(file);
     const corredor = makeQlToolRunner(montaContexto(db, pdfIdx));

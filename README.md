@@ -1,356 +1,180 @@
-# QualiLab — leitura do corpus, dentro do seu assistente
+<p align="center"><b>Português</b> · <a href="README.en.md">English</a> · <a href="README.es.md">Español</a></p>
 
-[English](README.en.md) · [Español](README.es.md)
+<p align="center">
+  <a href="https://qualilab.app"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="images/logo-escuro.svg">
+    <img src="images/logo-claro.svg" alt="QualiLab QDA" width="300">
+  </picture></a><br>
+  <b>no seu assistente</b><br>
+  <sub>Claude · ChatGPT · Gemini</sub>
+</p>
 
-Aponta o assistente que você já usa, **Claude**, **ChatGPT** ou **Gemini** (no Google Antigravity), para o corpus de um projeto
-[QualiLab](https://github.com/LuizPF42/QualiLab): documentos, códigos, trechos codificados e
-memos. O assistente passa a **pedir** o material em vez de recebê-lo colado numa caixa de texto.
+Com este plugin, o assistente de IA que você já usa consulta um projeto do [QualiLab](https://github.com/LuizPF42/QualiLab): lê os documentos, os códigos, os trechos codificados e os memos, e pode conferir cada citação no texto. É gratuito, não pede chave de API e **só lê**: nada no projeto é alterado.
 
-## Comece com um exemplo
+<p align="center">
+  <a href="#instalar"><b>Instalar</b></a> &nbsp; · &nbsp; <a href="#testar-com-um-exemplo"><b>Testar</b></a> &nbsp; · &nbsp; <a href="#usar-o-seu-projeto"><b>Usar o seu projeto</b></a> &nbsp; · &nbsp; <a href="#antes-de-usar-dados-sensíveis"><b>Privacidade</b></a>
+</p>
 
-1. Crie **QualiLab** dentro de **Documentos**. Salve ali o [projeto fictício Biblioteca.qualilab](Biblioteca.qualilab)
-   pelo botão de baixar o arquivo original. [Download direto no repositório público](https://raw.githubusercontent.com/LuizPF42/QualiLab-plugin/main/Biblioteca.qualilab).
-2. Instale no assistente que você usa.
-   - **Claude** (app): baixe [qualilab.mcpb](https://github.com/LuizPF42/QualiLab-plugin/releases/latest/download/qualilab.mcpb)
-     e instale em **Configurações → Aplicativo para desktop → Extensões → Configurações avançadas →
-     Instalar extensão**, deixando a pasta em branco ([passo a passo](#claude-mcpb)).
-   - **ChatGPT / Codex**: confira se `node -v` responde no terminal. Se precisar, instale o [Node.js LTS](https://nodejs.org).
-     Adicione o marketplace `LuizPF42/QualiLab-plugin` e instale `qualilab` ([passo a passo](#chatgpt-codex)).
-   - **Gemini, no Google Antigravity**: escreva numa conversa com o agente
-     `https://github.com/LuizPF42/QualiLab-plugin instale o plug-in` ([detalhes](#antigravity)).
+<p align="center">
+  <img src="images/exemplo-pt.png" alt="O mesmo projeto aberto no QualiLab, com um nome sob a censura, e consultado no Gemini, no ChatGPT e no Claude: os três transcrevem o texto e listam os códigos, e o nome chega coberto por uma tarja." width="830"><br>
+  <sub>Um pedido e uma resposta só, cada terço tirado do print de um assistente. <b><ins>Nos três, o nome censurado chega coberto.</ins></b></sub>
+</p>
 
-   Os outros caminhos (o marketplace no app do Claude, o Claude Code e o Gemini CLI) estão em [Instalar](#instalar).
-3. Abra uma conversa nova e peça **“Liste os projetos do QualiLab por pasta. Abra Biblioteca.qualilab
-   e conte os documentos, códigos e trechos distintos.”** Espere **Biblioteca de bairro, 2 documentos,
-   1 código e 2 trechos**. Se houver nomes repetidos, confirme a pasta.
-
-Para usar seus dados, abra **exportar ▾ → Usar no meu assistente** no QualiLab 1.4.115 ou posterior.
-Confira a prévia e salve a cópia na mesma pasta. Ela mantém texto mascarado, IDs, códigos analíticos
-e marcações. Títulos e autores são substituídos. PDFs, categorias, revisões, memos, conexões e histórico
-ficam de fora. **A cópia ainda pode identificar pessoas.** Guarde o original separadamente.
-Para comparar categorias ou analisar memos, use a exportação completa apenas se puder compartilhar
-esses dados. O arquivo completo contém o texto original.
-
-> **Já usava o plugin?** A pasta anterior `~/QualiLab` continua disponível. Não precisa mover
-> ou duplicar nada. [Veja como escolher uma única pasta](#onde-o-plugin-procura).
-
-## Onde o plugin procura
-
-O servidor consulta a pasta **QualiLab** dentro de Documentos indicada pelo sistema, inclusive
-quando Documentos foi redirecionada. Também verifica `~/Documents/QualiLab`, `~/Documentos/QualiLab`
-e `~/QualiLab` (`~` é a pasta pessoal). Uma pasta encontrada por dois caminhos aparece uma vez.
-A busca se limita aos arquivos `.qualilab` diretamente nesses locais, sem percorrer subpastas.
-
-- **Nomes iguais em pastas diferentes** aparecem separados. Diga ao assistente qual pasta usar.
-  Só um projeto fica aberto por vez.
-- **Para restringir o acesso**, escolha uma pasta em *Pasta dos projetos* na extensão do Claude.
-  Se a instalação antiga guardou uma pasta, limpe esse campo para ativar a descoberta automática.
-  Em configurações manuais, passe a pasta ao servidor ou defina `QUALILAB_FILE` no ambiente do
-  cliente. Uma escolha explícita substitui a busca, mesmo se o caminho não existir.
-- **Pasta nova ou lista vazia?** Confira a extensão do arquivo e peça para listar de novo.
-  Criar a pasta ou adicionar um projeto dispensa reiniciar o assistente. Se houver aviso de
-  permissão no Mac, verifique *Ajustes do Sistema → Privacidade e Segurança → Arquivos e Pastas*.
-
-Confira se Documentos sincroniza com OneDrive, iCloud ou outro serviço antes de salvar dados
-sensíveis. O plugin lê localmente, mas o assistente pode enviar os resultados ao provedor.
-
-## Antes de instalar, o que isto faz e o que não faz
-
-O seu cliente vai avisar, em vermelho, que plugins e extensões de terceiros não são controlados pelo
-fornecedor. O aviso é justo, e a resposta é esta:
-
-- **Só leitura.** Nenhuma das ferramentas escreve. O seu `.qualilab` não é alterado, e nada é
-  gravado nele.
-- **Nenhuma chave de API.** Quem fala com o modelo é o cliente que você já paga. Este pacote não
-  vê chave nenhuma e não faz requisição de rede.
-- **Nenhum servidor no caminho.** O corpus sai do arquivo, na sua máquina, direto para o cliente.
-  Não há nuvem do QualiLab envolvida.
-- **A censura do pesquisador é aplicada no servidor.** Faixas marcadas como sensíveis chegam ao
-  modelo mascaradas com `█`, e a máscara preserva o comprimento do texto — as posições de caractere
-  continuam válidas. **Onde isso é uma fronteira real:** numa conversa em que o assistente não tem
-  ferramentas de arquivo próprias, e o servidor é o único caminho até o corpus. **Onde não é:**
-  quando ele tem (Claude Code, ChatGPT/Codex, Antigravity, e o app do Claude quando a conversa
-  alcança as suas pastas). O `.qualilab` é um formato de trabalho que carrega o texto **cru** — se
-  o assistente abrir o arquivo por fora, lê sem máscara. Ali a censura é convenção respeitada, não
-  tranca. Detalhes em [PRIVACY.md](PRIVACY.md).
-- **Projeto que declara não usar IA não abre aqui.** Desde a 1.4.32, o QualiLab deixa desligar os
-  recursos de IA de um projeto (Projeto → Recursos de IA), e essa decisão viaja dentro do
-  `.qualilab`. Este pacote a respeita: com **um arquivo só**, ele sobe e toda consulta ao corpus responde
-  explicando o motivo; com **uma pasta**, a lista continua completa e quem recusa é a abertura —
-  os outros projetos seguem abrindo. Existe porque este servidor entrega corpus ao modelo a cada
-  turno, que é exatamente o que aquela chave desliga no aplicativo. Como a censura, **não é uma
-  tranca**: quem reativar a IA no próprio QualiLab e exportar de novo, passa.
-
-## Qual instalação escolher
-
-Escolha a linha do assistente que você já usa. Os três caminhos dão acesso às mesmas ferramentas.
-
-| Assistente | Instalação | Precisa de algo extra? |
-| :-- | :-- | :-- |
-| **Claude** (app) | arquivo `.mcpb` (Releases) | não |
-| **ChatGPT** (app) / Codex | marketplace deste repo | Node.js disponível no PATH |
-| **Gemini**, no Google Antigravity (IDE / CLI / 2.0) | apontar o repositório e pedir para instalar | não |
-
-Há também outros caminhos:
-
-| Assistente | Instalação | Precisa de algo extra? |
-| :-- | :-- | :-- |
-| Claude (app), com atualização automática | marketplace deste repo | o Node.js |
-| Claude Code no terminal | marketplace deste repo | o Node.js |
-| Gemini CLI | `gemini extensions install` | não |
-| Gemini (app de chat, gemini.google.com) | **não dá** — veja abaixo | — |
-
-**No app do Claude, a extensão ou o marketplace, nunca os dois.** A extensão `.mcpb` não pede nada,
-mas versão nova não chega sozinha: você instala de novo quando sair. O marketplace traz as versões
-novas sozinho e precisa do [Node.js](https://nodejs.org) (versão LTS). Com os dois instalados, o
-assistente vê as ferramentas em dobro e fica perguntando qual usar.
-
-<details>
-<summary><strong>Instalei e o assistente diz que não tem as ferramentas</strong></summary>
-
-Primeiro, **reinicie o aplicativo**. Nos caminhos que precisam encontrar o Node.js (ChatGPT/Codex,
-marketplace no app do Claude e Claude Code), confira se `node -v` responde num terminal novo.
-Se o Node.js acabou de ser instalado e o app ainda não o encontra, **reinicie o computador**.
-
-O motivo: cada programa herda o PATH de quem o abriu, e o Windows não avisa os programas já em
-execução de que o PATH mudou, inclusive o Explorer, que é quem abre tudo.
-
-**Ainda não aparece, no Windows?** Abra a pasta do plugin em um terminal e rode
-`server\run-windows.cmd --doctor`. Se o comando funcionar, confira se o Node está no PATH do
-aplicativo. Prefira configurar o caminho absoluto do executável nas configurações locais do cliente:
-atualizações do plugin podem substituir alterações feitas dentro do cache.
-
-</details>
+| Você pede | O assistente responde com |
+| --- | --- |
+| “Que palavras as pessoas usam para falar de acesso?” | As palavras do próprio corpus e as passagens em que aparecem. |
+| “Compare este tema por região.” | Quantos documentos e trechos há em cada grupo. |
+| “Quais temas se cruzam?” | Os códigos aplicados aos mesmos trechos e as conexões que a equipe registrou. |
+| “Que casos contrariam esta interpretação?” | Trechos que a põem à prova, com o documento de cada um. |
+| “O que precisamos discutir na reunião?” | Divergências entre codificadores, códigos sem definição e o que falta revisar. |
+| “Confira as citações deste parágrafo.” | Se cada uma está no texto e no documento indicado. |
+| “Proponha codificações para eu revisar.” | Uma lista que você aceita ou recusa, item por item, dentro do QualiLab (a partir da versão 2.0.0 do aplicativo). |
 
 ## Instalar
 
-Prepare [Documentos/QualiLab](#onde-o-plugin-procura) e siga apenas a seção do seu assistente.
+Escolha o assistente que você usa. As ferramentas são as mesmas, e nenhum dos três caminhos pede outro programa.
 
 <a id="claude-mcpb"></a>
-<details>
-<summary><strong>Claude (app): extensão <code>.mcpb</code></strong></summary>
 
-1. Baixe o `qualilab.mcpb` da [última Release](https://github.com/LuizPF42/QualiLab-plugin/releases/latest).
-2. No app do Claude, abra **Configurações** e clique em **Aplicativo para desktop**, na lista da
-   esquerda.
-3. Desça a página até **Extensões** e clique em **Gerenciar**, ao lado. Abre a tela das extensões,
-   que de início diz "Nenhuma extensão instalada".
-4. Clique em **Configurações avançadas**.
-5. Desça até **Desenvolvedor de extensões** e clique em **Instalar extensão**. Acima do botão há um
-   aviso de ferramentas de desenvolvedor: é por esse botão que se instala uma extensão baixada como
-   arquivo.
-6. Escolha o `qualilab.mcpb` que você baixou e confirme. Quando o app perguntar pela pasta dos
-   projetos, deixe em branco: o plugin procura em Documentos/QualiLab sozinho.
-7. Abra uma conversa nova e peça para listar os projetos do QualiLab.
+### Claude, no aplicativo para computador
 
-Nenhum runtime precisa ser instalado: a extensão usa o Node.js que vem dentro do app do Claude. Se
-você já instalou pelo marketplace, não instale a extensão também.
+1. Baixe o [**qualilab.mcpb**](https://github.com/LuizPF42/QualiLab-plugin/releases/latest/download/qualilab.mcpb).
+2. No Claude, abra **Configurações → Aplicativo para desktop**. Em **Extensões**, clique em **Gerenciar** e depois em **Configurações avançadas**.
+3. Em **Desenvolvedor de extensões**, clique em **Instalar extensão** e escolha o arquivo.
+4. Quando o app perguntar pela pasta dos projetos, deixe em branco.
 
-> **Atalho, quando funciona:** com o app aberto, um duplo clique no `qualilab.mcpb` abre a mesma
-> tela de instalação. Na maioria dos computadores isso não acontece, e o caminho acima é o que vale.
-> Os nomes das telas são os do app do Claude 19 (dezembro de 2026); se mudarem, procure por
-> **Extensões** nas Configurações.
-
-> **A extensão não se atualiza sozinha.** Um `.mcpb` instalado deste jeito é uma cópia local: nada
-> nele aponta de volta para este repositório, então versão nova não chega. Para atualizar, baixe o
-> `.mcpb` da [última Release](https://github.com/LuizPF42/QualiLab-plugin/releases/latest) e instale por cima — vale a pena conferir de
-> vez em quando. (Pelo marketplace, no app do Claude, no Claude Code e no Codex, a versão nova
-> chega sozinha.)
-
-</details>
+A extensão não se atualiza sozinha: quando sair versão nova, instale o arquivo novo por cima.
 
 <a id="chatgpt-codex"></a>
+
+### ChatGPT, no aplicativo para computador
+
+1. Abra **Configurações → Modo desenvolvedor → Plugins → Adicionar marketplace de plugins**.
+2. Em **Origem**, escreva `LuizPF42/QualiLab-plugin`. Em **Referência do Git**, `main`. Deixe **Caminhos esparsos** vazio.
+3. Instale o plugin `qualilab` e reinicie o aplicativo.
+4. Abra uma conversa com execução local.
+
+> [!IMPORTANT]
+> **Sol 6.2 Instantâneo no ChatGPT.** No teste com o QualiLab, esse modo não chamou a skill nem as ferramentas MCP do plugin. Para consultar um projeto, saia do Instantâneo e tente um modo com raciocínio, como Médio, em uma conversa com execução local.
+
+<a id="antigravity"></a>
+
+### Gemini, no Google Antigravity
+
+Escreva ao agente:
+
+```
+https://github.com/LuizPF42/QualiLab-plugin instale o plug-in
+```
+
+Se o plugin não aparecer, reinicie o Antigravity.
+
 <details>
-<summary><strong>ChatGPT (app) / Codex</strong></summary>
+<summary><b>Outros caminhos:</b> terminal (Codex, Claude Code, Gemini CLI) e atualização automática no Claude</summary>
 
-Use o app de desktop em uma sessão com execução local ou o Codex no terminal. O servidor do
-QualiLab precisa que o cliente encontre o comando `node`. Instale o [Node.js LTS](https://nodejs.org)
-se o cliente não fornecer esse runtime.
+<br>
 
-> **Sol 6.2 Instantâneo no ChatGPT.** No teste com o QualiLab, esse modo não chamou a skill nem
-> as ferramentas MCP do plugin. Para consultar um projeto, saia do Instantâneo e tente um modo
-> com raciocínio, como Médio, em uma conversa com execução local.
+No Codex, no Claude Code e no Claude pelo marketplace, instale antes o [Node.js](https://nodejs.org) (versão LTS, gratuito).
 
-Em **Configurações → Modo desenvolvedor → Plugins → Adicionar marketplace de plugins**:
-
-- **Origem**: `LuizPF42/QualiLab-plugin`
-- **Referência do Git**: `main`
-- **Caminhos esparsos**: deixe **vazio** — o marketplace está na raiz do repositório.
-
-Depois, instale o plugin `qualilab`. Na linha de comando:
+<a id="codex"></a>**Codex no terminal**
 
 ```
 codex plugin marketplace add https://github.com/LuizPF42/QualiLab-plugin
 codex plugin add qualilab@qualilab
 ```
 
-**Reinicie o app depois de instalar.** A configuração dos servidores é lida só na inicialização,
-e quase todo sintoma de "não apareceu ferramenta nenhuma" é isso.
-
-</details>
-
-<a id="antigravity"></a>
-<details>
-<summary><strong>Gemini, no Google Antigravity (IDE / CLI / 2.0)</strong></summary>
-
-O Antigravity instala só de ser apontado para o repositório. Numa conversa com o agente, escreva:
-
-```
-https://github.com/LuizPF42/QualiLab-plugin instale o plug-in
-```
-
-Ele baixa o plugin, instala na pasta global de configuração (no Windows,
-`C:\Users\<você>\.gemini\config\plugins\qualilab`; no Linux e no macOS,
-`~/.gemini/config/plugins/qualilab`), confere que o servidor responde e diz onde gerenciar o plugin.
-Se a interface ainda não mostrar a página do plugin, atualize-a ou reinicie o aplicativo. Não precisa
-do Node.js.
-
-Para instalar à mão, copie a pasta `plugins/qualilab` do repositório para a pasta global acima
-(disponível em todos os projetos) ou para `.agents/plugins/qualilab` na raiz de um projeto
-(compartilhada pelo repositório). O Antigravity carrega a skill `qualilab` e inicia o servidor MCP
-pelo `mcp_config.json`.
-
-</details>
-
-### Outros caminhos
-
-<a id="claude-marketplace"></a>
-<details>
-<summary><strong>Claude (app) pelo marketplace, com o Node.js</strong></summary>
-
-Precisa do Node.js (veja acima). Na tela de **Plugins** do app (em Configurações), clique em
-**Adicionar marketplace** e escreva no campo **URL**:
-
-```
-LuizPF42/QualiLab-plugin
-```
-
-Depois **Sincronizar**, e instale o plugin `qualilab` que aparece na lista. Abra uma conversa nova
-e peça para listar os projetos do QualiLab. Se você já instalou a extensão `.mcpb`, não instale o
-plugin também.
-
-> O endereço é o **deste** repositório, `LuizPF42/QualiLab-plugin`, e não o do aplicativo QualiLab.
-> Com outro endereço, o app responde que "este repositório não é um marketplace" — o aviso é sobre
-> o endereço, não sobre o pacote.
-
-</details>
-
-<a id="claude-code"></a>
-<details>
-<summary><strong>Claude Code no terminal</strong></summary>
-
-Exige o Node.js (veja acima). O marketplace é o mesmo do app do Claude:
+<a id="claude-code"></a>**Claude Code no terminal**
 
 ```
 /plugin marketplace add LuizPF42/QualiLab-plugin
 /plugin install qualilab@qualilab
 ```
 
-Depois, `/reload-plugins` (ou reinicie a sessão).
-
-</details>
-
-<a id="gemini-cli"></a>
-<details>
-<summary><strong>Gemini CLI</strong></summary>
-
-Este repositório também é uma **extensão do Gemini CLI** — o `gemini-extension.json` está na raiz,
-que é onde o instalador procura. Uma linha:
+<a id="gemini-cli"></a>**Gemini CLI** (não precisa do Node.js à parte)
 
 ```
 gemini extensions install https://github.com/LuizPF42/QualiLab-plugin
 ```
 
-Depois reinicie o `gemini`. Não há Node a instalar: o Gemini CLI **é** um programa Node, então o
-runtime que este servidor precisa já veio com ele — o problema do Node descrito acima não se aplica.
+<a id="claude-marketplace"></a>**Claude no computador, com atualização automática.** Em **Configurações → Plugins → Adicionar marketplace**, escreva `LuizPF42/QualiLab-plugin`, sincronize e instale o `qualilab`. Use este caminho ou a extensão, nunca os dois: com ambos, o assistente vê as ferramentas em dobro.
 
-Além das ferramentas, a extensão traz o vocabulário (o `GEMINI.md`, que é a mesma coisa que a
-*skill* entregue ao Claude Code e ao Codex) e os pontos de partida como comandos de barra:
-`/qualilab` — para quem abre a conversa sem saber o que pedir —, `/explorar_projeto`,
-`/mapear_codebook`, `/evidencias_de_codigo`, `/buscar_casos_negativos`,
-`/revisar_discordancias`, `/auditar_codebook` e `/comparar_grupos`.
+**Antigravity, à mão.** Copie a pasta `plugins/qualilab` para `~/.gemini/config/plugins/qualilab`.
 
-Para restringir a leitura a uma pasta específica, edite o `gemini-extension.json` da extensão
-instalada (a pasta que o instalador criou dentro de `~/.gemini/extensions/`) e acrescente o
-caminho aos `args`:
-
-```json
-"args": ["${extensionPath}${/}plugins${/}qualilab${/}server${/}main.mjs", "C:\\Users\\voce\\Documentos\\corpus"]
-```
+**Gemini no navegador (gemini.google.com) não funciona.** Ele só aceita servidores com endereço na internet, e este plugin roda no seu computador justamente para o projeto não precisar sair dele.
 
 </details>
+
+## Testar com um exemplo
+
+1. Crie a pasta **QualiLab** dentro de **Documentos**.
+2. Abra o projeto de exemplo [Apresentacao.qualilab](Apresentacao.qualilab), clique no botão de baixar e salve o arquivo nessa pasta.
+3. Numa conversa nova, peça: “No QualiLab, abra o projeto Apresentação. Responda só com a transcrição na íntegra e a lista de códigos, sem títulos nem tabela.”
+
+A resposta certa é a da imagem no alto desta página: o texto, com o nome do fim **coberto por █**, e **três códigos**. Se aparecer “Fulana de Tal”, o assistente leu o arquivo sem passar pelo plugin.
+
+## Usar o seu projeto
+
+Salve o seu projeto na mesma pasta, **Documentos/QualiLab**. Há duas formas:
+
+| | Cópia para análise | Projeto completo |
+| --- | --- | --- |
+| **Onde fica no QualiLab** | **Analisar ▸ Explorar com IA ▸ Usar no meu assistente** (a partir da versão 2.0.0 do aplicativo) | **exportar ▾ ▸ .qualilab (projeto completo, nativo)** |
+| **O que leva** | O texto já censurado, os códigos e as marcações. Títulos e autores são trocados. | Tudo, inclusive o texto original do que você censurou. |
+| **O que não leva** | Categorias, memos, conexões, histórico e PDFs. | — |
+| **Quando usar** | Na dúvida, comece por ela. | Para comparar grupos por categoria ou analisar memos. |
+
+> [!NOTE]
+> **O seu QualiLab ainda não mostra “Usar no meu assistente”?** A cópia para análise chega com a versão 2.0.0 do aplicativo; o número da sua versão está no rodapé da tela. Até lá, use o projeto completo, que leva também o texto original do que você censurou. Para material sensível, vale esperar por ela.
+
+O assistente vê o projeto como ele estava quando foi salvo. Se você mudou algo, salve de novo e peça para abrir outra vez.
+
+## Antes de usar dados sensíveis
+
+- **O que o assistente consulta vai para a empresa dele** (Anthropic, OpenAI ou Google), segundo os termos da sua conta. O QualiLab não recebe nada.
+- **Trechos censurados chegam cobertos por █.** Isso vale para as ferramentas deste plugin. Sem ele, um assistente que abre os arquivos do computador lê o projeto completo e mostra os nomes censurados. Por isso, para material sensível, use a cópia para análise e guarde o original em outra pasta.
+- **A cópia ainda pode identificar pessoas,** pelo que resta no texto. Confira a prévia antes de salvar.
+- **Projeto com a IA desativada não abre.** O plugin respeita essa escolha da equipe.
+- **Veja se a pasta Documentos sincroniza** com OneDrive, iCloud ou outro serviço.
+
+A explicação completa está em [Privacidade](PRIVACY.md).
+
+## Se algo não funcionar
+
+- **O assistente diz que não tem as ferramentas.** Reinicie o aplicativo e abra uma conversa nova. Se continuar no ChatGPT, atualize o aplicativo; se ainda assim não der, instale o [Node.js](https://nodejs.org) e reinicie o computador.
+- **O projeto não aparece na lista.** O arquivo precisa terminar em `.qualilab` e estar direto em Documentos/QualiLab, não numa subpasta. No Mac, veja a permissão em **Ajustes do Sistema → Privacidade e Segurança → Arquivos e Pastas**.
+- **A conta da sua instituição não deixa instalar.** Algumas instituições bloqueiam extensões de fora. Fale com quem administra a conta ou use outro assistente, se as regras da pesquisa permitirem.
+- **“Este repositório não é um marketplace.”** O endereço é `LuizPF42/QualiLab-plugin`, e não o do aplicativo QualiLab.
+- **O projeto declara não usar IA.** Se a decisão mudou, ative a IA no selo **IA**, no alto da tela do QualiLab, e salve o projeto de novo.
+
+Se nada disso resolver, peça ao assistente “Use get_status e mostre o resultado” e [abra uma issue](https://github.com/LuizPF42/QualiLab-plugin/issues) com a resposta.
+
+<a id="onde-o-plugin-procura"></a>
 
 <details>
-<summary><strong>Gemini no navegador (gemini.google.com): o que não dá</strong></summary>
+<summary><b>Detalhes técnicos:</b> pastas, limites, ferramentas e diagnóstico</summary>
 
-O app de chat do Gemini aceita apps personalizados, mas só pela **URL de um servidor MCP**: um
-endereço na internet, que o Google alcança. Este pacote não tem endereço nenhum — ele é um programa
-que roda na sua máquina e conversa pela entrada e saída padrão, e é justamente por isso que o
-corpus não sai do seu computador.
+<br>
 
-Para caber ali, o `.qualilab` teria de ficar atrás de um servidor público, e as três promessas do
-começo deste arquivo cairiam juntas: passaria a existir um servidor no caminho, o corpus sairia da
-sua máquina, e a censura do pesquisador dependeria de uma máquina que não é a sua. **Não vamos
-fazer isso**, e é melhor dizer isso do que oferecer um túnel e chamar de compatibilidade.
+**Pastas.** O plugin procura arquivos `.qualilab`, sem entrar em subpastas, na pasta QualiLab dentro dos Documentos do sistema e em `~/Documents/QualiLab`, `~/Documentos/QualiLab` e `~/QualiLab`. Para limitar a uma só, preencha *Pasta dos projetos* na extensão do Claude ou defina `QUALILAB_FILE` (uma pasta ou um arquivo) no ambiente do cliente. A escolha explícita substitui a busca. No modo de arquivo único, reinicie o servidor quando o arquivo mudar.
 
-Se você quer o Gemini lendo o seu corpus hoje, o caminho é o **Gemini CLI**, acima: mesma conta,
-mesmo modelo, e o corpus continua onde está.
+**Limite de saída.** `QUALILAB_MAX_CHARS`, um número inteiro, limita quantos caracteres o plugin entrega por processo. Vem desligado.
 
-</details>
+**Ferramentas**, todas de leitura: `list_projects`, `open_project`, `get_project`, `list_documents`, `get_document_content`, `search_corpus`, `list_vocabulary`, `list_codes`, `list_codings`, `list_memos`, `list_links`, `code_by_category`, `code_cooccurrence`, `intercoder_summary`, `audit_codebook`, `activity_summary`, `verify_quotes`, `propose_codings` e `get_status`.
 
-## Usar
+**Pontos de partida**, nos clientes com comandos de barra: `/qualilab`, `/explorar_projeto`, `/mapear_codebook`, `/evidencias_de_codigo`, `/buscar_casos_negativos`, `/revisar_discordancias`, `/auditar_codebook` e `/comparar_grupos`.
 
-1. No QualiLab, escolha **exportar ▾ → .qualilab (projeto completo, nativo)**.
-2. Salve em **Documentos → QualiLab** ou na pasta que configurou.
-3. Peça para listar os projetos por pasta e abrir o desejado. Se houver um único projeto
-   acessível e a listagem estiver completa, ele abre sozinho.
+**Propostas de codificação.** `propose_codings` devolve um JSON. No projeto original, com a versão 2.0.0 do aplicativo ou mais nova, abra **Explorar com IA ▸ Usar no meu assistente ▸ Revisar propostas de codificação** e cole ou carregue esse JSON. Só o que você aceitar é gravado.
 
-Cada projeto é lido **uma vez, quando é aberto**: o que o assistente enxerga é o retrato do
-momento em que você exportou. Mudou o projeto no app? Exporte de novo e peça para abrir outra vez
-— sem reinstalar nada.
+**Diagnóstico.** Numa cópia deste repositório, com o Node.js instalado:
 
-Se o assistente responder que **o projeto declara não usar IA**, não é defeito: aquele projeto tem
-os recursos de IA desligados no QualiLab, e o pacote respeita isso (veja a lista acima). Para
-mudar, reative em **Projeto → Recursos de IA** no aplicativo e exporte o `.qualilab` de novo.
-
-### Perguntas que você pode fazer
-
-| Pedido | Ferramentas e cuidados |
-|---|---|
-| “Que palavras as pessoas usam para falar de acesso?” | `list_vocabulary` extrai palavras e expressões do texto mascarado. O assistente escolhe candidatas e confere ocorrências com `search_corpus`. Não há download de modelo nem vetores no arquivo. |
-| “Compare o tema por região.” | `code_by_category` separa documentos elegíveis, documentos atingidos, trechos e aplicações. Grupos de múltipla escolha podem se sobrepor. |
-| “Quais temas se cruzam?” | `code_cooccurrence` conta sobreposições de marcações. `list_links` mostra relações registradas pela equipe. |
-| “O que precisamos revisar na reunião?” | `intercoder_summary`, `audit_codebook` e `activity_summary` organizam pendências, definições e atividades. A falta de revisão não indica acordo. |
-| “Confira as citações contra o texto.” | `verify_quotes` confere versão, posição e texto literal. Uma citação pode estar mascarada, divergente ou sem âncora válida. |
-| “Proponha codificações e me entregue o JSON de bundle.” | `propose_codings` prepara até 100 itens por vez. No original, abra **exportar → Usar no meu assistente → Revisar propostas de codificação**. Cole ou carregue o JSON. Confira cada justificativa antes de aceitar. |
-
-A navegação usa `list_projects`, `open_project`, `get_project`, `list_documents`,
-`get_document_content`, `list_codes`, `list_codings` e `list_memos`. Confira a camada e
-o documento de cada evidência. Os oito prompts incluem a introdução, exploração do projeto,
-mapa de códigos, evidências, casos negativos, revisão de discordâncias, auditoria e comparação de grupos.
-
-### Verificar a instalação
-
-Peça **“Use get_status e mostre a versão e quantos arquivos estão acessíveis.”**
-Se a ferramenta não aparecer, reinicie o cliente e confira a instalação. Em uma cópia local
-deste repositório, com Node.js instalado, rode a partir da raiz
-
-```sh
+```
 node plugins/qualilab/server/main.mjs --doctor
 ```
 
-No Windows, se o terminal não encontrar Node, experimente
-`plugins\qualilab\server\run-windows.cmd --doctor`. O diagnóstico mostra versões, modo,
-pastas acessíveis por identificador e contagem de arquivos legíveis. Ele não verifica o conteúdo.
-Se o arquivo mudar durante a conversa, peça nova abertura. Em modo de arquivo único, reinicie
-o servidor. Para limitar a saída por processo, configure `QUALILAB_MAX_CHARS` com um inteiro
-positivo no ambiente do cliente. Ao atingir o limite a ferramenta informa o saldo e recusa
-a resposta inteira. Por padrão esse limite fica desligado.
+No Windows, se o terminal não achar o Node, use `plugins\qualilab\server\run-windows.cmd --doctor`.
 
-## Licença e origem
+</details>
 
-MIT. Este repositório é **gerado**: o servidor e os manifestos vêm de um repositório privado, onde
-o núcleo é extraído do próprio código do aplicativo QualiLab — as duas portas de leitura rodam
-literalmente o mesmo código, e a máscara de censura não é reimplementada em lugar nenhum. Cada
-mudança é verificada ali por um cliente MCP real. Não edite os arquivos daqui — a próxima
-publicação sobrescreve.
+## Licença
+
+MIT. Este repositório é gerado a partir do código do QualiLab: o plugin usa as mesmas funções de leitura e de censura do aplicativo. Para sugerir uma mudança, abra uma issue, porque a próxima publicação sobrescreve o que for editado aqui.
