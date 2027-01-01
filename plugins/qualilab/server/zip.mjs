@@ -1,8 +1,8 @@
-// Leitor MINIMO de zip para o .qualilab — só o que o formato nosso usa (STORE e DEFLATE),
-// para o servidor não carregar dependência nenhuma: o único runtime é o Node que o Claude
-// Desktop já embute. O .qualilab zipado é gerado pelo JSZip com opções padrão (ver
-// writeQualilabBlob no index.html): project.json em DEFLATE, pdfs/*.pdf em STORE,
-// pdfindex/*.json em DEFLATE. Sem zip64 (só apareceria acima de 4 GB).
+// Leitor MINIMO de zip para o .qualilab — só o que o formato usa (STORE, e DEFLATE de arquivos
+// feitos por outros programas), para o servidor não carregar dependência nenhuma: o único runtime
+// é o Node que o Claude Desktop já embute. O app monta o zip com project.json, pdfs/*.pdf e
+// pdfindex/*.json, sem comprimir nada (qualilabPieces no index.html). Sem zip64 (só apareceria
+// acima de 4 GB).
 //
 // A .qualilab IS A FILE SOMEONE SENT. The server asks only for the entries it uses (the PDFs are
 // never touched), every offset is checked against the buffer, and inflating has a budget per entry

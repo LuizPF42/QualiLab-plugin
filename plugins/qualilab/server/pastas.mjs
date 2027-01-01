@@ -43,7 +43,7 @@ export function pastasPadrao(home = homedir(), documentos = documentosDoSistema(
     const dir = resolve(base, "QualiLab");
     if (!pastas.some(p => p.dir === dir)) pastas.push({ dir, id, label });
   }
-  inclui(documentos, "system", "Documentos do sistema/QualiLab");
+  inclui(documentos, "system", "System documents/QualiLab");
   inclui(join(home, "Documents"), "documents", "~/Documents/QualiLab");
   inclui(join(home, "Documentos"), "documentos", "~/Documentos/QualiLab");
   inclui(home, "home", "~/QualiLab");
@@ -68,18 +68,18 @@ export function catalogo(pastas) {
       }
       for (const file of nomes.sort()) itens.push({ file, pasta });
     } catch (e) {
-      if (e.code !== "ENOENT") notes.push("Não consegui listar " + pasta.label +
-        ". Confira se é uma pasta e se o aplicativo tem permissão de leitura.");
+      if (e.code !== "ENOENT") notes.push("Could not list " + pasta.label +
+        ". Check that it is a folder and that the app has read permission.");
     }
   }
   if (!lidas.length) {
-    const destino = pastas[0].id === "custom" ? pastas[0].label : "Documentos/QualiLab";
+    const destino = pastas[0].id === "custom" ? pastas[0].label : "Documents/QualiLab";
     return { itens, lidas, notes, erro: {
-      error: notes.length ? notes.join(" ") : "não achei a pasta " + destino,
-      hint: "Confira o acesso ou crie a pasta " + destino + ", coloque um arquivo .qualilab nela" +
-        " (exportar ▾ no QualiLab) e repita list_projects sem reiniciar o aplicativo.",
+      error: notes.length ? notes.join(" ") : "could not find the folder " + destino,
+      hint: "Check the access or create the folder " + destino + ", put a .qualilab file in it" +
+        " (export ▾ in QualiLab) and repeat list_projects without restarting the app.",
     } };
   }
-  if (!itens.length) notes.push("Nenhum arquivo .qualilab nas pastas acessíveis. Coloque o arquivo diretamente na pasta e repita list_projects.");
+  if (!itens.length) notes.push("No .qualilab file in the accessible folders. Put the file directly in the folder and repeat list_projects.");
   return { itens, lidas, notes };
 }

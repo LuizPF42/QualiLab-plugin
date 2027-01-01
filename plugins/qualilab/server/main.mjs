@@ -36,10 +36,17 @@ import { accessSync, closeSync, constants, fstatSync, lstatSync, openSync, readF
 import { basename, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { lerZip } from "./zip.mjs";
-import { QL_PREAMBLE, QL_TOOLS, makeQlToolRunner, unpackPdfIndex, qlArgsError, redactionSubtreeIds, badProjectId } from "./ql-core.gen.mjs";
+import { qlPreamble, qlTools, qlToolLang, makeQlToolRunner, unpackPdfIndex, qlArgsError, redactionSubtreeIds, badProjectId } from "./ql-core.gen.mjs";
 import { catalogo, pastasPadrao } from "./pastas.mjs";
+import { TITULOS, TITULO_SERVIDOR, pontosDePartida } from "./textos.mjs";
 
-const VERSAO = "2.0.0";
+const VERSAO = "2.1.1";
+
+/* A LÍNGUA (2.1.0). Tudo o que o MODELO lê aqui está em inglês, uma versão só: ferramentas, recusas, avisos e
+ * instruções. O servidor sobe antes da conversa e o protocolo não diz a língua da pessoa, então quem a descobre é o
+ * modelo, na primeira mensagem, e a confirma (ABERTURA, abaixo). O que a PESSOA lê ou diz está em textos.mjs. */
+qlToolLang("en");
+const QL_TOOLS = qlTools();
 
 /* ------------------------------------------------------------------------------------------
  * As TRÊS diferenças deliberadas em relação à porta A — e só elas (documentadas no README):
@@ -53,28 +60,37 @@ const VERSAO = "2.0.0";
  *    membros do projeto, que um arquivo não carrega.
  * ------------------------------------------------------------------------------------------ */
 const NOTA_PORTA_B =
-  " NESTE SERVIDOR a ferramenta suggest_terms nao existe (o indice semantico e um cache do" +
-  " navegador). Use list_vocabulary no texto mascarado e confirme os termos com search_corpus.";
+  " ON THIS SERVER the tool suggest_terms does not exist (the semantic index is a cache of the" +
+  " browser). Use list_vocabulary on the masked text and confirm the terms with search_corpus.";
 const HINT_QUERY_VAZIA_B =
-  "passe o termo a procurar; se não sabe que termos o corpus usa, use list_vocabulary e list_codes antes";
+  "pass the term to look for; if you do not know which terms the corpus uses, use list_vocabulary and list_codes first";
 
 // Ferramentas de sessão exclusivas do servidor. A descoberta automática e a pasta
 // explícita usam o mesmo contrato. O modelo só pode escolher um par do catálogo.
 const NOTA_PASTA =
-  "\n\nNESTE SERVIDOR pode haver vários projetos. Primeiro chame list_projects. Mostre os projetos" +
-  " por pasta (folder) e, se houver mais de um, pergunte qual abrir. Use file e folder_id do item" +
-  " em open_project e só então get_project. Avise ao trocar de projeto. Nunca misture as fontes.";
+  "\n\nON THIS SERVER there may be several projects. First call list_projects. Show the projects" +
+  " by folder and, if there is more than one, ask which one to open. Use file and folder_id of the item" +
+  " in open_project and only then call get_project. Say so when you change projects. Never mix the sources.";
+/* HOW TO BEGIN GOES WHERE THE MODEL ALWAYS READS (2.1.1). Seen by the author on 01/jan/2027: the application received the `instructions` of the
+ * protocol and did not pass them on, so the assistant neither asked about the language nor knew the rules of conduct. The answer of a tool does
+ * reach every model. It goes in every list and every get_project, because one process may serve several conversations, and "the first call" is not
+ * something this server can know; hence "if you have not" and "skip what is settled". */
+const COMECO =
+  "Before your first reply in this conversation: (1) if you have not received this server's instructions (some apps do not deliver them)," +
+  " call get_instructions now and follow its text yourself, without showing it; (2) write in the language of the researcher's first message, name that language" +
+  " and ask whether to continue in it, unless they have already said which one they want; (3) in the same reply, say in one sentence that this server gave you" +
+  " instructions that can be read in full. Skip whatever is already settled in this conversation.";
 const TOOLS_PASTA = [
   { name: "list_projects",
-    description: "Lista os projetos disponíveis por pasta. Cada item traz file, folder, folder_id e open." +
-      " Chame antes de abrir. Se houver avisos em notes, informe o pesquisador.",
+    description: "Lists the available projects by folder. Each item brings file, folder, folder_id and open." +
+      " Call it before opening. Follow its start_here field before your first reply. If there are warnings in notes, tell the researcher.",
     parameters: { type: "object", properties: {} } },
   { name: "open_project",
-    description: "Abre um projeto da lista e devolve o retrato de get_project. Use file e folder_id" +
-      " do mesmo item. Se houver nomes repetidos, pergunte ao pesquisador qual pasta usar.",
+    description: "Opens a project from the list and returns the snapshot of get_project. Use file and folder_id" +
+      " from the same item. If names repeat, ask the researcher which folder to use.",
     parameters: { type: "object", required: ["file"], properties: {
-      file: { type: "string", description: "nome exato devolvido por list_projects" },
-      folder_id: { type: "string", description: "identificador de list_projects, obrigatório para nomes repetidos" },
+      file: { type: "string", description: "exact name returned by list_projects" },
+      folder_id: { type: "string", description: "identifier from list_projects, required for repeated names" },
     } } },
 ];
 
@@ -157,7 +173,7 @@ function destinos(caminho) {
   } catch {
     if (/\.qualilab$/i.test(dir)) return null;
   }
-  return [{ dir, id: "custom", label: "Pasta configurada" }];
+  return [{ dir, id: "custom", label: "Configured folder" }];
 }
 const pastas = destinos(alvo);
 const budget = Number(process.env.QUALILAB_MAX_CHARS);
@@ -174,7 +190,7 @@ function status() {
   return { version: VERSAO, node: process.version, ok,
     mode: pastas ? (alvo ? "folder" : "auto") : "file",
     accessible_folders: c?.lidas.map(p => p.id), files: count,
-    warnings: c ? c.notes.length + c.itens.length - count : 0, ...(!ok ? { hint: "Confira a pasta, a extensão .qualilab e a permissão de leitura." } : {}) };
+    warnings: c ? c.notes.length + c.itens.length - count : 0, ...(!ok ? { hint: "Check the folder, the .qualilab extension and the read permission." } : {}) };
 }
 if (doctor) {
   const report = status();
@@ -192,10 +208,10 @@ if (doctor) {
    app faz — limitar a VAZÃO, que é o que importa quando o dano é proporcional à quantidade. */
 // O backup automático do rascunho local guarda a mesma decisão na raiz.
 const declaraSemIa = db => db._meta?.restrict_ai === "all" || db.restrict_ai === "all";
-const RECUSA_HINT = "o pesquisador desativou os recursos de IA neste projeto, e o arquivo carrega essa" +
-  " decisão. Não contorne: diga isso a ele. Se a decisão mudou, ele ativa os Recursos de IA no selo IA, no" +
-  " alto da tela do QualiLab (até a versão 1.4, em Projeto), e exporta o .qualilab de novo.";
-const recusaSemIa = nomeArq => ({ error: `o projeto ${nomeArq} declara não usar IA`, hint: RECUSA_HINT });
+const RECUSA_HINT = "the researcher turned off the AI features in this project, and the file carries that" +
+  " decision. Do not work around it: tell the researcher. If the decision has changed, the AI features are turned on in the AI badge, at" +
+  " the top of the QualiLab screen (up to version 1.4, in Project), and the .qualilab is exported again.";
+const recusaSemIa = nomeArq => ({ error: `the project ${nomeArq} declares that it does not use AI`, hint: RECUSA_HINT });
 
 let sessao = null;
 let recusaBoot = null; // Fixa apenas no modo arquivo único.
@@ -210,8 +226,8 @@ function assinaturaDoCaminho(path, pasta) {
     return assinatura((pasta ? lstatSync : statSync)(path, { bigint: true }));
   } catch { return null; }
 }
-const desatualizado = () => ({ error: "Arquivo alterado ou indisponível. Leitura suspensa.",
-  hint: pastas ? "Use list_projects e open_project de novo." : "Reinicie o servidor para abrir a versão atual." });
+const desatualizado = () => ({ error: "File changed or unavailable. Reading suspended.",
+  hint: pastas ? "Use list_projects and open_project again." : "Restart the server to open the current version." });
 
 function abreProjeto({ file, pasta }) {
   try {
@@ -241,11 +257,11 @@ function abreProjeto({ file, pasta }) {
   } catch (e) {
     // JSON.parse pode incluir texto cru do corpus na mensagem de erro.
     return {
-      error: "não consegui abrir " + file,
+      error: "could not open " + file,
       hint: e.code === "EACCES" || e.code === "EPERM"
-        ? "Confira a permissão de leitura do aplicativo."
-        : "Confira se o arquivo existe e está íntegro. No QualiLab, use exportar ▾ → .qualilab" +
-          (pastas ? " e repita open_project." : " e reinicie o aplicativo."),
+        ? "Check the read permission of the app."
+        : "Check that the file exists and is intact. In QualiLab, use export ▾ → .qualilab" +
+          (pastas ? " and repeat open_project." : " and restart the app."),
     };
   }
 }
@@ -262,9 +278,9 @@ function listaProjetos(c) {
     open: sessao?.file === file && sessao.pasta.id === pasta.id,
   }));
   if (sessao && (!sessao.vigente() || !items.some(i => i.open)))
-    c.notes.push("O arquivo aberto mudou ou saiu da lista. Reabra com open_project.");
+    c.notes.push("The open file changed or left the list. Reopen it with open_project.");
   return {
-    server_version: VERSAO,
+    start_here: COMECO, server_version: VERSAO,
     items, total: items.length, returned: items.length,
     open: sessao?.file ?? null, open_folder_id: sessao?.pasta.id ?? null,
     folder: c.lidas.length === 1 ? c.lidas[0].label : null,
@@ -275,11 +291,11 @@ function listaProjetos(c) {
 function abreDaLista(c, args) {
   const mesmoNome = c.itens.filter(i => i.file === args?.file);
   if (mesmoNome.length > 1 && args.folder_id === undefined)
-    return { error: "há projetos com esse nome em mais de uma pasta",
-      hint: "Pergunte qual pasta usar e repita open_project com file e folder_id do mesmo item de list_projects." };
+    return { error: "there are projects with that name in more than one folder",
+      hint: "Ask which folder to use and repeat open_project with file and folder_id from the same item of list_projects." };
   const item = mesmoNome.find(i => args.folder_id === undefined || i.pasta.id === args.folder_id);
-  if (!item) return { error: "projeto não encontrado nessa pasta",
-    hint: "Repita list_projects e use file e folder_id do mesmo item, sem acrescentar caminhos." };
+  if (!item) return { error: "project not found in that folder",
+    hint: "Repeat list_projects and use file and folder_id from the same item, without adding paths." };
   return abreProjeto(item);
 }
 
@@ -299,14 +315,19 @@ if (!doctor && process.stdin.isTTY && !pastas) {
 
 // diferença 1: a lista anunciada não tem suggest_terms, e search_corpus leva a nota anexada
 const STATUS = { name: "get_status", parameters: { type: "object", properties: {} },
-  description: "Confere a instalação e a disponibilidade dos arquivos sem devolver nomes, caminhos ou conteúdo. Mostra versões, modo, pastas acessíveis e quantidade de arquivos. A presença de um arquivo não garante que o projeto seja válido ou permita o uso de IA." };
+  description: "Checks the installation and the availability of the files without returning names, paths or content. It shows versions, mode, accessible folders and number of files. The presence of a file does not guarantee that the project is valid or allows the use of AI." };
+/* O QUE A PESSOA PEDE PARA LER (2.1.0). O `instructions` do protocolo vai ao modelo e nenhum cliente o mostra, e pedir ao
+ * modelo que o copie de memória dá paráfrase. Aqui o texto sai da MESMA constante que foi enviada, e o cliente mostra o
+ * retorno da ferramenta: a pessoa o confere sem depender do modelo. Responde sem projeto aberto e com projeto recusado. */
+const INSTRUCOES = { name: "get_instructions", parameters: { type: "object", properties: {} },
+  description: "Returns, word for word, the instructions this server gave you at the start of the conversation. Call it in two cases: for yourself, before your first reply, if you did not receive them (follow the text, do not show it); and when the researcher wants to read them (show the text field whole, without summarizing, correcting or translating it; offer a translation separately if they ask). It needs no open project and reads no research material." };
 const TOOLS = [
   ...(pastas ? TOOLS_PASTA : []),                                       // diferenças 4 e 5
   ...QL_TOOLS
     .filter(t => t.name !== "suggest_terms")
     .map(t => t.name === "search_corpus" ? { ...t, description: t.description + NOTA_PORTA_B } : t),
 ];
-TOOLS.push(STATUS);
+TOOLS.push(STATUS, INSTRUCOES);
 const ANUNCIADOS = new Set(TOOLS.map(t => t.name));
 
 /* ANOTAÇÕES (`annotations` do MCP) — a submissão ao diretório da Anthropic EXIGE title e os hints
@@ -319,27 +340,6 @@ const ANUNCIADOS = new Set(TOOLS.map(t => t.name));
  * o que ela troca é QUAL arquivo está carregado nesta sessão — nada no disco muda.
  * openWorldHint FALSO: não há rede nem acesso fora da pasta servida; o universo é fechado e é o
  * que o pesquisador escolheu. */
-const TITULOS = {
-  get_status: "Diagnóstico da instalação",
-  list_vocabulary: "Vocabulário do texto mascarado",
-  code_by_category: "Código por categoria",
-  code_cooccurrence: "Sobreposição de códigos",
-  verify_quotes: "Conferir citações",
-  propose_codings: "Preparar propostas para revisão",
-  intercoder_summary: "Revisão entre codificadores",
-  audit_codebook: "Verificar o esquema de códigos",
-  list_links: "Conexões registradas",
-  activity_summary: "Resumo da atividade",
-  list_projects: "Projetos na pasta",
-  open_project: "Abrir projeto",
-  get_project: "Retrato do projeto",
-  list_documents: "Documentos do corpus",
-  get_document_content: "Texto de um documento",
-  search_corpus: "Buscar no corpus",
-  list_codes: "Esquema de códigos",
-  list_codings: "Trechos codificados",
-  list_memos: "Memos do pesquisador",
-};
 // title fora E dentro de annotations de propósito: o campo de topo é da revisão nova do protocolo,
 // e cliente de vintage anterior só lê o de dentro. Repetir custa nada; faltar deixa o nome cru.
 function anotada(t) {
@@ -352,111 +352,38 @@ function anotada(t) {
   };
 }
 
-/* O VOCABULÁRIO, numa constante só: ele vai no `instructions` do initialize E no corpo do prompt
- * de partida. Uma segunda cópia escrita à mão divergiria na próxima edição do index.html — o
- * QL_PREAMBLE é EXTRAÍDO de lá pelo gen_core, e texto copiado não acompanha a extração. */
-const NOTA_VERSAO =
-  `\n\nVERSÃO DO PLUGIN: este servidor é o QualiLab MCP v${VERSAO}. ` +
-  "Ao listar projetos, abrir um projeto pela primeira vez na conversa ou relatar um erro de acesso, " +
-  "informe discretamente a versão do plugin (campo server_version). Não repita nas respostas seguintes de análise.";
-const VOCABULARIO = QL_PREAMBLE + (pastas ? NOTA_PASTA : "") + NOTA_VERSAO;
+/* A ABERTURA (2.1.0, pedida pelo autor): a língua se descobre pela primeira mensagem e se confirma, e a pessoa fica sabendo
+ * que há instruções e que pode lê-las. Vem logo depois da primeira frase porque há cliente que corta o `instructions` em
+ * poucos milhares de caracteres, e o que estiver no fim não chega. Na pasta, a pergunta da língua sai junto com a do
+ * projeto: duas perguntas em dois turnos era o preço de confirmar. */
+const ABERTURA = `
 
-/* PROMPTS — o que a skill é para o plugin, o prompt é para a extensão. O .mcpb não tem mecanismo
- * de skills (é um pacote de SERVIDOR, não de instruções), e o chat do Claude Desktop é justamente
- * a superfície onde o pesquisador não-técnico chega sem saber o que pedir. Eles aparecem na
- * interface como pontos de partida, e cada um já carrega a ordem de entrada correta — o erro mais
- * comum do modelo aqui é analisar antes de chamar get_project.
- * SERVIDOS DE VERDADE (prompts/list e prompts/get), e não só declarados no manifesto: declarar sem
- * implementar deixa um botão que falha ao ser clicado. */
-const INICIO = pastas
-  ? "Chame list_projects. Se houver vários projetos, pergunte qual abrir indicando as pastas. " +
-    "Use file e folder_id do mesmo item em open_project. Se falhar, pare. Depois chame get_project."
-  : "Comece chamando get_project.";
-const PROMPTS = [
-  /* O DEGRAU ANTERIOR AOS OUTROS TRÊS, e vem primeiro na lista porque é onde se começa. Os outros
-   * são TAREFAS: quem escolhe "mapear o esquema" já sabe o que quer. Faltava a porta de quem abre
-   * o chat sem saber o que pedir e teria de acertar o primeiro prompt no chute — este abre o
-   * projeto e DEVOLVE A BOLA com o que dá para pedir, em vez de sair analisando por conta.
-   * O vocabulário viaja aqui além do `instructions` de propósito: nem todo cliente injeta as
-   * instructions do servidor no contexto do modelo, e neste turno a chegada é garantida. */
-  {
-    name: "qualilab",
-    title: "QualiLab — começar aqui",
-    description: "Ponto de partida: ensina o vocabulário ao assistente, abre o projeto e lista o" +
-      " que dá para pedir a partir dele.",
-    arguments: [],
-    texto: () =>
-      // sem repetir o imperativo: o VOCABULARIO já abre mandando lê-lo antes de chamar ferramenta,
-      // e duas ordens iguais em sequência leem como texto gerado, não como enquadramento
-      "Vamos trabalhar com o meu projeto QualiLab. O que vem abaixo é o vocabulário desta" +
-      " ferramenta, e o erro mais comum aqui é analisar antes de abrir o projeto.\n\n" +
-      VOCABULARIO + "\n\n" +
-      INICIO +
-      "\n\nFeito isso, informe discretamente a versão do plugin (server_version) e me diga em três ou quatro linhas o que há aqui — quantos documentos," +
-      " quantos códigos, quantos trechos, se existe gabarito e quanto do corpus está sob censura" +
-      " — e então me ofereça, em lista curta, o que dá para pedir a partir deste projeto: mapear" +
-      " o esquema de códigos, reunir as evidências de um código, buscar um termo no corpus, ler" +
-      " um documento, levantar os memos. Não analise conteúdo ainda: espere eu escolher.",
-  },
-  {
-    name: "explorar_projeto",
-    title: "Explorar um projeto",
-    description: "Abre um projeto e faz o retrato inicial: corpus, esquema de códigos e censura.",
-    arguments: [],
-    // o texto cita só as ferramentas que EXISTEM neste modo: em arquivo único não há
-    // list_projects/open_project, e mandar chamar ferramenta inexistente gasta um turno e ensina
-    // o modelo a duvidar da própria lista
-    texto: () =>
-      "Me dê o retrato inicial do projeto QualiLab. " + INICIO +
-      " Depois informe discretamente a versão do plugin (server_version) e me diga, em texto corrido: quantos documentos há e de que tipo, como" +
-      " está organizado o esquema de códigos, quais camadas e codificadores existem, e quanto do" +
-      " corpus está sob censura. Não analise conteúdo ainda — quero saber com o que estou lidando.",
-  },
-  {
-    name: "mapear_codebook",
-    title: "Mapear o esquema de códigos",
-    description: "Descreve a árvore de códigos com contagens, separando famílias de códigos folha.",
-    arguments: [],
-    texto: () =>
-      INICIO + " Mapeie o esquema de códigos deste projeto com list_codes. Ao" +
-      " apresentar, separe as FAMÍLIAS (códigos com filhos, que agrupam e não recebem trechos" +
-      " diretamente) dos códigos folha, e para cada uma mostre os dois números de contagem" +
-      " (diretos e com descendentes) explicando o que cada um significa. Diga de que camada vêm as" +
-      " contagens. Ao final, aponte o que chama atenção: códigos muito usados, famílias vazias," +
-      " ramos desbalanceados.",
-  },
-  {
-    name: "evidencias_de_codigo",
-    title: "Reunir evidências de um código",
-    description: "Junta os trechos codificados com um código, com a fonte de cada um.",
-    arguments: [
-      { name: "codigo", description: "nome do código a investigar", required: true },
-    ],
-    texto: (a) =>
-      `Reúna as evidências do código "${a.codigo || "(peça o nome ao pesquisador)"}" neste projeto.` +
-      " " + INICIO + " Ache o código com list_codes e traga os trechos com list_codings. Para" +
-      " cada trecho que citar, diga o documento, a camada e o codificador de onde veio, e cite" +
-      " apenas texto que a ferramenta devolveu nesta conversa. Se precisar de contexto ao redor de" +
-      " um trecho, leia a janela com get_document_content antes de interpretar. Ao final, resuma o" +
-      " que os trechos têm em comum e o que os divide — dizendo quantos você leu de quantos existem.",
-  },
-  { name: "buscar_casos_negativos", title: "Buscar casos negativos", arguments: [],
-    description: "Pergunte qual hipótese investigar. Use list_vocabulary e search_corpus para procurar contraexemplos, confira o contexto e use verify_quotes. Informe alcance e lacunas da busca. Não deduza o que há nas máscaras.", texto: () => INICIO + " Pergunte qual hipótese investigar. Use list_vocabulary e search_corpus para procurar contraexemplos, confira o contexto e use verify_quotes. Informe alcance e lacunas da busca. Não deduza o que há nas máscaras." },
-  { name: "revisar_discordancias", title: "Preparar a reunião de revisão", arguments: [],
-    description: "Use intercoder_summary e list_codings com review disagreed. Separe pendências, discordâncias e ausência de revisão. Cite documentos e intervalos, sem interpretar silêncio como acordo.", texto: () => INICIO + " Use intercoder_summary e list_codings com review disagreed. Separe pendências, discordâncias e ausência de revisão. Cite documentos e intervalos, sem interpretar silêncio como acordo." },
-  { name: "auditar_codebook", title: "Revisar o esquema de códigos", arguments: [],
-    description: "Use audit_codebook e list_codes para localizar definições ausentes, nomes repetidos e códigos sem uso. Confira exemplos antes de sugerir mudanças.", texto: () => INICIO + " Use audit_codebook e list_codes para localizar definições ausentes, nomes repetidos e códigos sem uso. Confira exemplos antes de sugerir mudanças." },
-  { name: "comparar_grupos", title: "Comparar grupos do corpus", arguments: [],
-    description: "Pergunte qual código, categoria e camada comparar. Use code_by_category, confira as células com list_codings e verifique as citações. Separe denominadores, trechos e aplicações e indique categorias de múltipla escolha.", texto: () => INICIO + " Pergunte qual código, categoria e camada comparar. Use code_by_category, confira as células com list_codings e verifique as citações. Separe denominadores, trechos e aplicações e indique categorias de múltipla escolha." },
-];
+Opening, before any analysis:
+- Identify the language of the researcher's first message and write your first reply in it. In that reply, name the language and ask whether to continue in it; wait for the answer before going on. If the person has already said which language they want, use it and do not ask.
+- In the same reply, say in one sentence that this server gave you a set of instructions and that the person can read them in full. If they want to, call get_instructions and show the text field whole, word for word, neither summarized nor translated.${pastas ? `
+- Before that reply, call only list_projects (and get_instructions, if this text did not reach you at the start), so that the question about the language comes together with the question about which project to open.` : `
+- Before that reply, call no tool.`}`;
+
+/* AS INSTRUÇÕES, numa constante só: elas vão no `instructions` do initialize, no corpo do prompt de partida E no retorno
+ * de get_instructions. Uma segunda cópia escrita à mão divergiria na próxima edição — o vocabulário e a conduta são
+ * EXTRAÍDOS da fonte do app pelo gen_core (qlPreamble), e texto copiado não acompanha a extração. */
+const NOTA_VERSAO =
+  `\n\nPLUGIN VERSION: this server is QualiLab MCP v${VERSAO}. ` +
+  "When you list projects, open a project for the first time in the conversation or report an access error, " +
+  "discreetly state the version of the plugin (server_version field). Do not repeat it in the analysis replies that follow.";
+const VOCABULARIO = qlPreamble("en", ABERTURA) + (pastas ? NOTA_PASTA : "") + NOTA_VERSAO;
+
+const PROMPTS = pontosDePartida({ pastas: !!pastas, instrucoes: VOCABULARIO });
 
 async function executa(nome, args, signal) {
   // tool fora da lista anunciada (suggest_terms, alucinação): o erro tem de
   // listar as ferramentas DESTA porta — a porta A também tem suggest_terms
   if (!ANUNCIADOS.has(nome))
-    return { error: `ferramenta desconhecida: ${nome}`,
-             hint: `as disponíveis são ${TOOLS.map(t => t.name).join(", ")}` };
+    return { error: `unknown tool: ${nome}`,
+             hint: `the available ones are ${TOOLS.map(t => t.name).join(", ")}` };
   if (nome === STATUS.name) return qlArgsError(STATUS, args) || status();
+  if (nome === INSTRUCOES.name) return qlArgsError(INSTRUCOES, args) || { server_version: VERSAO, text: VOCABULARIO,
+    note: "This is everything this server tells the assistant at the start. The app the assistant runs in may add instructions of its own, which this server does not see." };
   if (!pastas && !sessao && !recusaBoot) recusaBoot = abreProjeto({ file: basename(alvo) });
   if (recusaBoot) return recusaBoot;
   const ferramenta = TOOLS_PASTA.find(t => t.name === nome);
@@ -485,8 +412,8 @@ async function executa(nome, args, signal) {
     }
   }
   if (!sessao)
-    return { error: "nenhum projeto aberto",
-             hint: "chame list_projects e depois open_project antes de qualquer outra ferramenta" };
+    return { error: "no project open",
+             hint: "call list_projects and then open_project before any other tool" };
   // Outra requisição pode trocar a sessão durante o await. A fonte acompanha o executor.
   const { corredor, file, pasta, vigente } = sessao;
   if (!vigente()) return desatualizado();
@@ -495,14 +422,14 @@ async function executa(nome, args, signal) {
     r = await corredor.run(nome, args || {}, signal);
     if (!vigente()) return desatualizado();
   } catch (e) { // nenhum tool lança por contrato; se lançar, vira DADO — o modelo precisa sair dele
-    return { error: `falha ao executar ${nome}`,
-             hint: "tente outros argumentos ou outra ferramenta; o projeto não foi alterado" };
+    return { error: `failed to run ${nome}`,
+             hint: "try other arguments or another tool; the project was not changed" };
   }
   if (nome === "get_project" && r && !r.error)
-    r = { ...r, server_version: VERSAO, source: { file, ...(pasta ? { folder: pasta.label, folder_id: pasta.id } : {}),
-      note: "Retrato da exportação. Se o arquivo mudar, a leitura será suspensa" +
-        (pasta ? " até nova abertura com open_project." : " até reiniciar o servidor.") } };
-  if (nome === "search_corpus" && r && r.error === "query vazia")
+    r = { start_here: COMECO, ...r, server_version: VERSAO, source: { file, ...(pasta ? { folder: pasta.label, folder_id: pasta.id } : {}),
+      note: "Snapshot of the export. If the file changes, reading will be suspended" +
+        (pasta ? " until it is opened again with open_project." : " until the server is restarted.") } };
+  if (nome === "search_corpus" && r && r.error === "empty query")
     r = { ...r, hint: HINT_QUERY_VAZIA_B };
   return r;
 }
@@ -528,7 +455,7 @@ if (rl) rl.on("line", async (linha) => {
   let id;
   try { const m = JSON.parse(String(linha).trim() || "null"); id = m && typeof m === "object" ? m.id : undefined; } catch { /* not JSON: trataLinha ignores it */ }
   try { await trataLinha(linha); }
-  catch (e) { if (id !== undefined) respondeErro(id, -32603, "erro interno ao tratar o pedido"); }
+  catch (e) { if (id !== undefined) respondeErro(id, -32603, "internal error while handling the request"); }
 });
 const ativos = new Map();
 async function trataLinha(linha) {
@@ -548,7 +475,7 @@ async function trataLinha(linha) {
       // todas as revisões; recusar versão nova quebraria clientes à toa
       protocolVersion: (params && params.protocolVersion) || "2025-06-18",
       capabilities: { tools: {}, prompts: {} },
-      serverInfo: { name: "qualilab", title: "QualiLab — leitura do corpus", version: VERSAO },
+      serverInfo: { name: "qualilab", title: TITULO_SERVIDOR, version: VERSAO },
       instructions: VOCABULARIO,
     });
   } else if (method === "notifications/cancelled") {
@@ -570,9 +497,9 @@ async function trataLinha(linha) {
       let text = JSON.stringify(resposta);
       if (!resposta.error && Number.isSafeInteger(budget) && budget > 0) {
         if (text.length > budget - consumed)
-          text = JSON.stringify({ error: "Limite de caracteres da sessão", remaining: budget - consumed,
+          text = JSON.stringify({ error: "Character limit of the session", remaining: budget - consumed,
             server_version: VERSAO,
-            hint: "Reduza limit ou length. Para renovar o orçamento, reinicie o servidor." });
+            hint: "Reduce limit or length. To renew the budget, restart the server." });
         else consumed += text.length;
       }
       responde(id, { content: [{ type: "text", text }], isError: false });
@@ -583,8 +510,8 @@ async function trataLinha(linha) {
   } else if (method === "prompts/get") {
     const p = PROMPTS.find(x => x.name === (params && params.name));
     if (!p) {
-      respondeErro(id, -32602, "prompt desconhecido: " + (params && params.name) +
-        " — os desta extensão são " + PROMPTS.map(x => x.name).join(", "));
+      respondeErro(id, -32602, "unknown prompt: " + (params && params.name) +
+        "; the ones of this extension are " + PROMPTS.map(x => x.name).join(", "));
     } else {
       responde(id, { description: p.description, messages: [
         { role: "user", content: { type: "text", text: p.texto((params && params.arguments) || {}) } }] });
@@ -598,7 +525,7 @@ async function trataLinha(linha) {
     // pior. Prompts saiu daqui em 1.5.1: agora são servidos, e a capability é anunciada.
     responde(id, method === "resources/list" ? { resources: [] } : { resourceTemplates: [] });
   } else if (id !== undefined) {
-    respondeErro(id, -32601, "método não suportado: " + method);
+    respondeErro(id, -32601, "method not supported: " + method);
   }
 }
 // Ao fechar stdin, deixe o Node escoar as respostas pendentes em stdout.

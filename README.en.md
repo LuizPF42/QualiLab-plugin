@@ -28,7 +28,7 @@ With this plugin, the AI assistant you already use can consult a [QualiLab](http
 | “Which cases contradict this interpretation?” | Passages that put it to the test, each with its document. |
 | “What should we discuss at the meeting?” | Disagreements between coders, codes without a definition and what still needs review. |
 | “Check the quotations in this paragraph.” | Whether each one is in the text and in the document you named. |
-| “Suggest codings for me to review.” | A list you accept or reject, item by item, inside QualiLab (from version 2.0.0 of the app on). |
+| “Suggest codings for me to review.” | A list you accept or reject, item by item, inside QualiLab. |
 
 ## Install
 
@@ -110,6 +110,8 @@ gemini extensions install https://github.com/LuizPF42/QualiLab-plugin
 2. Open the example project [Apresentacao.qualilab](Apresentacao.qualilab) (it is in Portuguese), click the download button and save the file in that folder.
 3. In a new chat, ask: “In QualiLab, open the project Apresentação. Answer only with the full transcription and the list of codes, with no headings or tables.”
 
+Before analyzing, the assistant usually asks whether to continue in your language and tells you that you can read the instructions it received. To read them at any time, ask: “Use get_instructions and show the full text.”
+
 The right answer is the one in the picture at the top of this page: the text, with the name at the end **covered by █**, and **three codes**. If “Fulana de Tal” shows up, the assistant read the file without going through the plugin.
 
 ## Use your own project
@@ -118,14 +120,12 @@ Save your project in the same folder, **Documents/QualiLab**. There are two ways
 
 | | Analysis copy | Complete project |
 | --- | --- | --- |
-| **Where to find it in QualiLab** | **Analyze ▸ Explore with AI ▸ Use in my assistant** (from version 2.0.0 of the app on) | **export ▾ ▸ .qualilab (complete project, native)** |
+| **Where to find it in QualiLab** | **Analyze ▸ Explore with AI ▸ Use in my assistant** | **export ▾ ▸ .qualilab (complete project, native)** |
 | **What it takes** | The text already redacted, the codes and the codings. Titles and authors are replaced. | Everything, including the original text of what you redacted. |
 | **What it leaves out** | Attributes, memos, links, history and PDFs. | — |
 | **When to use it** | When in doubt, start here. | To compare groups by attribute or to analyze memos. |
 
 > [!NOTE]
-> **Does your QualiLab not show “Use in my assistant” yet?** The analysis copy arrives with version 2.0.0 of the app; your version number is at the bottom of the screen. Until then, use the complete project, which also takes the original text of what you redacted. For sensitive material, it is worth waiting for the copy.
-
 The assistant sees the project as it was when you saved it. If you changed something, save it again and ask it to reopen the project.
 
 ## Before you use sensitive data
@@ -159,11 +159,13 @@ If none of this helps, ask the assistant “Use get_status and show the result�
 
 **Output limit.** `QUALILAB_MAX_CHARS`, an integer, limits how many characters the plugin delivers per process. It is off by default.
 
-**Tools**, all read-only: `list_projects`, `open_project`, `get_project`, `list_documents`, `get_document_content`, `search_corpus`, `list_vocabulary`, `list_codes`, `list_codings`, `list_memos`, `list_links`, `code_by_category`, `code_cooccurrence`, `intercoder_summary`, `audit_codebook`, `activity_summary`, `verify_quotes`, `propose_codings` and `get_status`.
+**Tools**, all read-only: `list_projects`, `open_project`, `get_project`, `list_documents`, `get_document_content`, `search_corpus`, `list_vocabulary`, `list_codes`, `list_codings`, `list_memos`, `list_links`, `code_by_category`, `code_cooccurrence`, `intercoder_summary`, `audit_codebook`, `activity_summary`, `verify_quotes`, `propose_codings`, `get_status` and `get_instructions`.
+
+**Language and instructions.** The tools and the instructions go to the assistant in English, a single version; it replies in the language agreed with you, and quotations stay in the language of the material. `get_instructions` returns the instructions word for word. The titles and the starting points follow the language of the computer (`QUALILAB_LANG`, set to `pt`, `en` or `es`, changes it).
 
 **Starting points**, in clients with slash commands: `/qualilab`, `/explorar_projeto`, `/mapear_codebook`, `/evidencias_de_codigo`, `/buscar_casos_negativos`, `/revisar_discordancias`, `/auditar_codebook` and `/comparar_grupos`.
 
-**Coding proposals.** `propose_codings` returns a JSON. In the original project, with version 2.0.0 of the app or later, open **Explore with AI ▸ Use in my assistant ▸ Review coding proposals** and paste or load that JSON. Only what you accept is saved.
+**Coding proposals.** `propose_codings` returns a JSON. In the original project, open **Explore with AI ▸ Use in my assistant ▸ Review coding proposals** and paste or load that JSON. Only what you accept is saved.
 
 **Diagnostics.** In a copy of this repository, with Node.js installed:
 

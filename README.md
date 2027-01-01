@@ -28,7 +28,7 @@ Com este plugin, o assistente de IA que você já usa consulta um projeto do [Qu
 | “Que casos contrariam esta interpretação?” | Trechos que a põem à prova, com o documento de cada um. |
 | “O que precisamos discutir na reunião?” | Divergências entre codificadores, códigos sem definição e o que falta revisar. |
 | “Confira as citações deste parágrafo.” | Se cada uma está no texto e no documento indicado. |
-| “Proponha codificações para eu revisar.” | Uma lista que você aceita ou recusa, item por item, dentro do QualiLab (a partir da versão 2.0.0 do aplicativo). |
+| “Proponha codificações para eu revisar.” | Uma lista que você aceita ou recusa, item por item, dentro do QualiLab. |
 
 ## Instalar
 
@@ -110,6 +110,8 @@ gemini extensions install https://github.com/LuizPF42/QualiLab-plugin
 2. Abra o projeto de exemplo [Apresentacao.qualilab](Apresentacao.qualilab), clique no botão de baixar e salve o arquivo nessa pasta.
 3. Numa conversa nova, peça: “No QualiLab, abra o projeto Apresentação. Responda só com a transcrição na íntegra e a lista de códigos, sem títulos nem tabela.”
 
+Antes de analisar, o assistente costuma perguntar se segue na sua língua e avisar que você pode ler as instruções que ele recebeu. Para lê-las a qualquer momento, peça: “Use get_instructions e mostre o texto na íntegra.”
+
 A resposta certa é a da imagem no alto desta página: o texto, com o nome do fim **coberto por █**, e **três códigos**. Se aparecer “Fulana de Tal”, o assistente leu o arquivo sem passar pelo plugin.
 
 ## Usar o seu projeto
@@ -118,14 +120,12 @@ Salve o seu projeto na mesma pasta, **Documentos/QualiLab**. Há duas formas:
 
 | | Cópia para análise | Projeto completo |
 | --- | --- | --- |
-| **Onde fica no QualiLab** | **Analisar ▸ Explorar com IA ▸ Usar no meu assistente** (a partir da versão 2.0.0 do aplicativo) | **exportar ▾ ▸ .qualilab (projeto completo, nativo)** |
+| **Onde fica no QualiLab** | **Analisar ▸ Explorar com IA ▸ Usar no meu assistente** | **exportar ▾ ▸ .qualilab (projeto completo, nativo)** |
 | **O que leva** | O texto já censurado, os códigos e as marcações. Títulos e autores são trocados. | Tudo, inclusive o texto original do que você censurou. |
 | **O que não leva** | Categorias, memos, conexões, histórico e PDFs. | — |
 | **Quando usar** | Na dúvida, comece por ela. | Para comparar grupos por categoria ou analisar memos. |
 
 > [!NOTE]
-> **O seu QualiLab ainda não mostra “Usar no meu assistente”?** A cópia para análise chega com a versão 2.0.0 do aplicativo; o número da sua versão está no rodapé da tela. Até lá, use o projeto completo, que leva também o texto original do que você censurou. Para material sensível, vale esperar por ela.
-
 O assistente vê o projeto como ele estava quando foi salvo. Se você mudou algo, salve de novo e peça para abrir outra vez.
 
 ## Antes de usar dados sensíveis
@@ -159,11 +159,13 @@ Se nada disso resolver, peça ao assistente “Use get_status e mostre o resulta
 
 **Limite de saída.** `QUALILAB_MAX_CHARS`, um número inteiro, limita quantos caracteres o plugin entrega por processo. Vem desligado.
 
-**Ferramentas**, todas de leitura: `list_projects`, `open_project`, `get_project`, `list_documents`, `get_document_content`, `search_corpus`, `list_vocabulary`, `list_codes`, `list_codings`, `list_memos`, `list_links`, `code_by_category`, `code_cooccurrence`, `intercoder_summary`, `audit_codebook`, `activity_summary`, `verify_quotes`, `propose_codings` e `get_status`.
+**Ferramentas**, todas de leitura: `list_projects`, `open_project`, `get_project`, `list_documents`, `get_document_content`, `search_corpus`, `list_vocabulary`, `list_codes`, `list_codings`, `list_memos`, `list_links`, `code_by_category`, `code_cooccurrence`, `intercoder_summary`, `audit_codebook`, `activity_summary`, `verify_quotes`, `propose_codings`, `get_status` e `get_instructions`.
+
+**Língua e instruções.** As ferramentas e as instruções vão ao assistente em inglês, uma versão só; ele responde na língua combinada com você, e as citações ficam na língua do material. `get_instructions` devolve as instruções palavra por palavra. Os títulos e os pontos de partida seguem a língua do computador (`QUALILAB_LANG`, com `pt`, `en` ou `es`, a troca).
 
 **Pontos de partida**, nos clientes com comandos de barra: `/qualilab`, `/explorar_projeto`, `/mapear_codebook`, `/evidencias_de_codigo`, `/buscar_casos_negativos`, `/revisar_discordancias`, `/auditar_codebook` e `/comparar_grupos`.
 
-**Propostas de codificação.** `propose_codings` devolve um JSON. No projeto original, com a versão 2.0.0 do aplicativo ou mais nova, abra **Explorar com IA ▸ Usar no meu assistente ▸ Revisar propostas de codificação** e cole ou carregue esse JSON. Só o que você aceitar é gravado.
+**Propostas de codificação.** `propose_codings` devolve um JSON. No projeto original, abra **Explorar com IA ▸ Usar no meu assistente ▸ Revisar propostas de codificação** e cole ou carregue esse JSON. Só o que você aceitar é gravado.
 
 **Diagnóstico.** Numa cópia deste repositório, com o Node.js instalado:
 
